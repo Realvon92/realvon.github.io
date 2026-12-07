@@ -38,18 +38,50 @@
 // ================= REALVON MOVIES =================
 // Full movies, played INSIDE this page on the glasses — the way Watchlight
 // works. Every title is a public-domain classic streamed from the Internet
-// Archive: free, legal, no account, no key. Build stamp: MOV-1 · DEC 7.
+// Archive: free, legal, no account, no key. Every file below was verified
+// as an H.264 MP4 of the full film before it made the shelf.
+// Build stamp: MOV-2 · DEC 7.
 
+var GENRES = [
+ { id:"horror", name:"🧟 Horror", tag:"The dead, the haunted, and the damned." },
+ { id:"cult", name:"🛸 Sci-Fi & Cult", tag:"Saucers, scare films, and beautiful disasters." },
+ { id:"noir", name:"🎞️ Classics & Noir", tag:"Fast talkers, femme fatales, and hitmen." }
+];
 var MOVIES = [
- { title:"Night of the Living Dead", year:1968, e:"🧟", mins:96,
+ { g:"horror", title:"Night of the Living Dead", year:1968, e:"🧟", mins:96,
    src:"https://archive.org/download/night_of_the_living_dead_dvd/Night.mp4",
-   blurb:"Romero's original. Seven strangers, one farmhouse, and the night the dead stopped staying dead. The film that invented the modern zombie — public domain since the day it opened." }
+   blurb:"Romero's original. Seven strangers, one farmhouse, and the night the dead stopped staying dead. The film that invented the modern zombie — public domain since the day it opened." },
+ { g:"horror", title:"House on Haunted Hill", year:1959, e:"🏚️", mins:75,
+   src:"https://archive.org/download/HouseOnHauntedHill_201605/house%20on%20haunted%20hill.mp4",
+   blurb:"Vincent Price offers five strangers $10,000 each to survive one night in a haunted house. Greed walks in the front door. Something else walks out." },
+ { g:"horror", title:"Carnival of Souls", year:1962, e:"🎡", mins:83,
+   src:"https://archive.org/download/CarnivalofSouls/CarnivalOfSouls.mp4",
+   blurb:"A woman walks away from a car wreck and drifts toward an abandoned carnival pavilion — and the pale stranger who keeps appearing in the road. The eeriest low-budget nightmare ever made." },
+ { g:"horror", title:"The Last Man on Earth", year:1964, e:"🌍", mins:87,
+   src:"https://archive.org/download/TheLastManOnEarth_72/the_last_man_on_earth.mp4",
+   blurb:"Vincent Price as the lone survivor of a plague, boarding up his house every night against what humanity became. The original I Am Legend — and the film that taught Night of the Living Dead its moves." },
+ { g:"cult", title:"Plan 9 from Outer Space", year:1959, e:"🛸", mins:78,
+   src:"https://archive.org/download/plan-9-from-outer-space/plan-9-from-outer-space.mp4",
+   blurb:"Ed Wood's legendary beautiful disaster — flying saucers on strings, wobbling tombstones, aliens raising the dead. Famously called the worst movie ever made. Judge for yourself." },
+ { g:"cult", title:"Reefer Madness", year:1938, e:"🌿", mins:68,
+   src:"https://archive.org/download/reefer_madness1938/reefer_madness1938.mp4",
+   blurb:"The 1938 scare film that swore a single puff leads straight to madness and murder. Pure camp history — the cautionary tale so over the top it became a comedy." },
+ { g:"noir", title:"His Girl Friday", year:1940, e:"📰", mins:92,
+   src:"https://archive.org/download/his_girl_friday/his_girl_friday.mp4",
+   blurb:"Cary Grant is a newspaper editor scheming to win back his ex-wife — who is also his star reporter — before she remarries. The fastest-talking comedy Hollywood ever made." },
+ { g:"noir", title:"Scarlet Street", year:1945, e:"🎨", mins:101,
+   src:"https://archive.org/download/ScarletStreet/Scarlet_Street.mp4",
+   blurb:"Fritz Lang noir: a meek cashier, a femme fatale, and a Sunday painting hobby that spirals into obsession and murder. So dark it was banned in three states." },
+ { g:"noir", title:"Suddenly", year:1954, e:"🎯", mins:76,
+   src:"https://archive.org/download/suddenly/suddenly.mp4",
+   blurb:"Frank Sinatra as a cold-blooded assassin holding a family hostage, waiting on the President's train. Tense, tight, and Sinatra like you've never seen him." }
 ];
 
-var S = { mode:"title", sel:0, movie:0, playerLive:false };
+var S = { mode:"title", sel:0, genre:0, movie:0, playerLive:false };
 var menuOpts = [];
 var stage = document.getElementById("stage");
 
+function genreMovies(gid){ return MOVIES.map(function(m, i){ return { m:m, i:i }; }).filter(function(x){ return x.m.g === gid; }); }
 function focusMenu(opts){
   var n = opts.length, cur = opts[S.sel];
   var prev = opts[(S.sel - 1 + n) % n], next = opts[(S.sel + 1) % n];
@@ -77,26 +109,35 @@ function enterPlayer(){
 function leavePlayer(){
   var v = document.getElementById("vid");
   if (v){ try{ v.pause(); }catch(e){} }
-  S.playerLive = false; S.mode = "title"; S.sel = 0; paint();
+  S.playerLive = false; S.mode = "genre"; S.sel = 0; paint();
 }
 function paint(){
   if (S.mode === "player") return; // never repaint over a live movie
   var html = "";
   if (S.mode === "title"){
-    menuOpts = MOVIES.map(function(m, i){
-      return { label:"▶ " + m.title + " (" + m.year + ")", fn:(function(j){ return function(){ S.movie = j; S.mode = "detail"; S.sel = 0; paint(); }; })(i) };
+    menuOpts = GENRES.map(function(g, gi){
+      return { label:g.name + " (" + genreMovies(g.id).length + ")", fn:(function(j){ return function(){ S.genre = j; S.mode = "genre"; S.sel = 0; paint(); }; })(gi) };
     });
     menuOpts.push({ label:"ℹ️ How this works", fn:function(){ S.mode = "about"; S.sel = 0; paint(); } });
     html = '<div class="kicker">Realvon Movies</div><h1>🎬 MOVIES</h1>' +
       '<p class="sub">Full movies, right in the lens.</p>' +
       '<p class="body center">Classic films that belong to everybody — streamed free from the <b>Internet Archive</b>, played inside this app. No account, no key, no jumping out to another site.</p>' +
-      '<p class="body center small">On the shelf: <b>' + MOVIES.length + '</b> · More classics land once this first screening checks out on your glasses.</p>' +
+      '<p class="body center small">On the shelf: <b>' + MOVIES.length + ' movies</b> · Pick a section to browse.</p>' +
+      focusMenu(menuOpts);
+  } else if (S.mode === "genre"){
+    var g = GENRES[S.genre], list = genreMovies(g.id);
+    menuOpts = list.map(function(x){
+      return { label:"▶ " + x.m.title + " (" + x.m.year + ")", fn:(function(idx){ return function(){ S.movie = idx; S.mode = "detail"; S.sel = 0; paint(); }; })(x.i) };
+    });
+    menuOpts.push({ label:"◀ All sections", fn:function(){ S.mode = "title"; S.sel = 0; paint(); } });
+    html = '<div class="kicker">' + g.name + '</div><h2 class="center">' + g.tag + '</h2>' +
+      '<p class="body center small">' + list.length + ' on this shelf</p>' +
       focusMenu(menuOpts);
   } else if (S.mode === "detail"){
     var m = MOVIES[S.movie];
     menuOpts = [
       { label:"▶ Watch it now", fn:function(){ enterPlayer(); } },
-      { label:"◀ Back to the shelf", fn:function(){ S.mode = "title"; S.sel = 0; paint(); } }
+      { label:"◀ Back to the shelf", fn:function(){ S.mode = "genre"; S.sel = 0; paint(); } }
     ];
     html = '<div class="kicker">Tonight\'s feature</div><div class="bigemoji">' + m.e + '</div>' +
       '<h2 class="center">' + m.title + ' (' + m.year + ')</h2>' +
@@ -107,7 +148,7 @@ function paint(){
     menuOpts = [ { label:"◀ Back", fn:function(){ S.mode = "title"; S.sel = 0; paint(); } } ];
     html = '<div class="kicker">How this works</div><h2 class="center">WHY THESE MOVIES ARE FREE</h2>' +
       '<p class="body">These are <b>public-domain classics</b> — films whose copyright lapsed or was never properly filed (Night of the Living Dead famously shipped without a copyright notice in 1968). They belong to everybody now.</p>' +
-      '<p class="body">The Internet Archive keeps them and streams them free. This app plays them <b>inside its own page</b> — that\'s the only way video works on these glasses, same trick Watchlight uses.</p>' +
+      '<p class="body">The Internet Archive keeps them and streams them free. This app plays them <b>inside its own page</b> — that\'s the only way video works on these glasses, same trick Watchlight uses. Every file on the shelf was checked to be the full film in the format your glasses can play.</p>' +
       singleBtn("◀ Back");
   }
   stage.innerHTML = html;

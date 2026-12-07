@@ -59,6 +59,8 @@
 // then decide: bank it, or stay out past dawn. Waves, zombies, loot and
 // events are all generated — no two nights are ever the same.
 // DZ-2 · ARSENAL UPDATE — hotter guns, meaner perks, a gunsmith at the wall.
+// DZ-3 · STAYS-UP UPDATE — upgrades are permanent and visible; 14 guns,
+// 14 perks, 16 weapon perks; mystery crate never deals a downgrade.
 
 function rnd(n){ return Math.floor(Math.random()*n); }
 function pick(a){ return a[rnd(a.length)]; }
@@ -74,9 +76,13 @@ var BASES = [
  { id:"rifle",    name:"Hunting Rifle",     short:"Rifle",    dmg:4, mag:5,  cost:150 },
  { id:"crossbow", name:"Crossbow",          short:"Crossbow", dmg:4, mag:4,  cost:150 },
  { id:"sawed",    name:"Sawed-Off",         short:"Sawed-Off",dmg:5, mag:2,  cost:180 },
+ { id:"lever",    name:"Lever Rifle",       short:"Lever Rifle",dmg:4, mag:7, cost:160 },
  { id:"ar",       name:"AR",                short:"AR",       dmg:4, mag:16, cost:220 },
  { id:"lmg",      name:"LMG",               short:"LMG",      dmg:3, mag:24, cost:300 },
- { id:"fifty",    name:".50 Cal",           short:".50 Cal",  dmg:6, mag:3,  cost:400 }
+ { id:"sweeper",  name:"Street Sweeper",    short:"Sweeper",  dmg:4, mag:10, cost:320 },
+ { id:"flamer",   name:"Flamethrower",      short:"Flamethrower",dmg:2, mag:20, cost:350 },
+ { id:"fifty",    name:".50 Cal",           short:".50 Cal",  dmg:6, mag:3,  cost:400 },
+ { id:"thumper",  name:"Grenade Launcher",  short:"Thumper",  dmg:7, mag:1,  cost:450 }
 ];
 var RARITY = [
  { n:"Common",    bonus:[0,0], perk:false },
@@ -85,7 +91,7 @@ var RARITY = [
  { n:"Epic",      bonus:[2,3], perk:true },
  { n:"Legendary", bonus:[3,4], perk:true }
 ];
-var WPERKS = ["Chain Spark","Bottomless","Hollow Points","Vampire Rounds","Drum Mag","Executioner","Fire Rounds","Scrap Magnet","Steady Hands","Last Word","Explosive Rounds","Lucky Charm"];
+var WPERKS = ["Chain Spark","Bottomless","Hollow Points","Vampire Rounds","Drum Mag","Executioner","Fire Rounds","Scrap Magnet","Steady Hands","Last Word","Explosive Rounds","Lucky Charm","Silver Rounds","Hair Trigger","Frost Rounds","Gold Rounds"];
 var WPERK_TXT = {
  "Chain Spark":"a kill splashes 2 damage onto the next one in line",
  "Bottomless":"never needs reloading",
@@ -98,7 +104,11 @@ var WPERK_TXT = {
  "Steady Hands":"headshot windows stay open longer",
  "Last Word":"at low HP, this gun hits twice as hard",
  "Explosive Rounds":"+1 damage on every hit, and kills splash 2 damage onto the next in line",
- "Lucky Charm":"1 shot in 5 hits for double damage"
+ "Lucky Charm":"1 shot in 5 hits for double damage",
+ "Silver Rounds":"+2 damage against Brutes and the Armored",
+ "Hair Trigger":"1 shot in 4 doesn't use up ammo",
+ "Frost Rounds":"hits chill them — they don't advance on you that turn",
+ "Gold Rounds":"every kill pays +3 bonus scrap"
 };
 var NAME_PRE = ["Lil","Midnight","Bragg Blvd","Cape Fear","910","Hush","Big","Saint","Doctor","Captain","Lucky","Old"];
 var NAME_SUF = ["of the Creek","Jr.","the Confessor","the Lullaby","of Hay Street","the Reckoning","Two-Tone","the Sermon","of Cross Creek","the Night Shift","the Landlord","of the 910"];
@@ -114,7 +124,11 @@ var PPERKS = [
  { id:"loud",   name:"Loudmouth",    cost:100, txt:"They all come for YOU — barricade stays untouched." },
  { id:"medic",  name:"Medic",        cost:200, txt:"Healing works 75% better." },
  { id:"scav",   name:"Scavenger",    cost:150, txt:"+50% scrap from every kill." },
- { id:"instinct",name:"Instinct",    cost:200, txt:"Headshot windows show up far more often." }
+ { id:"instinct",name:"Instinct",    cost:200, txt:"Headshot windows show up far more often." },
+ { id:"veteran",name:"Veteran",      cost:300, txt:"+1 damage on every gun you ever pick up." },
+ { id:"barbed", name:"Barbed Wire",  cost:175, txt:"Anything that reaches you takes 2 damage for its trouble." },
+ { id:"owl",    name:"Night Owl",    cost:150, txt:"Wave-clear bonuses pay double." },
+ { id:"quick",  name:"Quickdraw",    cost:200, txt:"Your first shot at each one deals +2 damage." }
 ];
 function pperk(id){ for (var i=0;i<PPERKS.length;i++) if (PPERKS[i].id===id) return PPERKS[i]; return null; }
 
@@ -127,7 +141,7 @@ var ZTYPES = [
  { id:"exploder", name:"Exploder", e:"💣", hp:2, cost:3, hit:[0,0], boom:true },
  { id:"screamer", name:"Screamer", e:"😱", hp:3, cost:4, hit:[6,6], screams:true },
  { id:"armored",  name:"Armored",  e:"🪖", hp:4, cost:4, hit:[8,8], plated:true },
- { id:"brute",    name:"Brute",    e:"🧌", hp:10, cost:6, hit:[10,10] }
+ { id:"brute",    name:"Brute",    e:"🧌", hp:12, cost:6, hit:[10,10] }
 ];
 var ZMODS = [
  { id:"burning", name:"Burning", txt:"melee against it burns you" },
@@ -155,7 +169,7 @@ var EVENTS = [
  { id:"truck", t:"An abandoned Fort Liberty supply truck sits two blocks down, doors swinging. Could be gold. Could be a trap.",
    ch:[ { l:"Loot the truck", out:[
       { w:5, x:"Jackpot — crates of salvage and parts. You haul it back grinning.", fx:function(){ gainScrap(30); } },
-      { w:3, x:"A medkit and half a crate of ammo supplies. Your gun feels meaner already.", fx:function(){ heal(15); S.flags.dmgUp=true; } },
+      { w:3, x:"A medkit and half a crate of ammo supplies. Your gun feels meaner already.", fx:function(){ heal(15); S.dmgBonus = Math.min(4, S.dmgBonus + 1); } },
       { w:2, x:"Tripwire. The blast knocks you flat and rings your ears — but you're walking. Barely.", fx:function(){ hurt(10, "The blast"); } } ] },
         { l:"Leave it", out:[
       { w:1, x:"You leave it for braver or dumber men. The doors swing all night, unbothered.", fx:function(){} } ] } ] },
@@ -173,7 +187,7 @@ var EVENTS = [
       { w:1, x:"Long way home. Quiet shoes, quiet street, nothing lost but time.", fx:function(){} } ] } ] },
  { id:"soldier", t:"A wounded soldier is slumped at the fence line, sidearm in his lap. He's breathing. For now.",
    ch:[ { l:"Help him up", out:[
-      { w:7, x:"He presses his spare mag and a range trick into your hand — 'aim for the neck, the head moves too much.' Your gun feels sharper.", fx:function(){ S.flags.dmgUp=true; } },
+      { w:7, x:"He presses his spare mag and a range trick into your hand — 'aim for the neck, the head moves too much.' Your gun feels sharper.", fx:function(){ S.dmgBonus = Math.min(4, S.dmgBonus + 1); } },
       { w:3, x:"He turns mid-thank-you. It's fast and it's ugly and it costs you — but the fence stays yours.", fx:function(){ hurt(8, "The soldier"); } } ] },
         { l:"Handle it quietly", out:[
       { w:1, x:"You do what the night requires. His pockets hold a little scrap and a photograph you don't look at twice.", fx:function(){ gainScrap(8); } } ] } ] },
@@ -190,7 +204,7 @@ var EVENTS = [
       { w:5, x:"It dies at the worst moment — you're fighting the next wave in fog and dark.", fx:function(){ S.flags.forceFog=true; } } ] } ] },
  { id:"trader", t:"A stranger with a handcart offers a trade: 20 scrap for a sealed ammo tin. \"Military grade. Probably. No refunds in the apocalypse.\"",
    ch:[ { l:"Trade 20 scrap", out:[
-      { w:5, x:"Real deal — match-grade rounds. Your gun hits harder for the rest of the night.", fx:function(){ loseScrap(20); S.flags.dmgUp=true; } },
+      { w:5, x:"Real deal — match-grade rounds. Your gun hits harder for the rest of the night.", fx:function(){ loseScrap(20); S.dmgBonus = Math.min(4, S.dmgBonus + 1); } },
       { w:5, x:"The tin is full of bottle caps and regret. He's gone before you turn around.", fx:function(){ loseScrap(20); } } ] },
         { l:"Refuse", out:[
       { w:1, x:"He shrugs and wheels his cart into the dark. 'Your wall, your rules.' He's not wrong.", fx:function(){} } ] } ] }
@@ -212,7 +226,7 @@ function newRun(){
   S = { mode:"title", sel:0, hp:100, bar:50, wave:0, weapon:null, ammo:0, perks:[],
         queue:[], z:null, kills:0, headshots:0, nightScrap:0, killChain:0, vampCount:0,
         usedSecond:false, modifier:null, lastMod:null, flags:{}, eventsUsed:[], lastMsg:"",
-        waveKills:0, waveScrap:0, sparkCarry:0, over:false, dawned:false, shopDmg:false };
+        waveKills:0, waveScrap:0, sparkCarry:0, over:false, dawned:false, dmgBonus:0 };
 }
 newRun();
 var menuOpts = [];
@@ -220,10 +234,11 @@ var stage = document.getElementById("stage");
 
 // ---------- GENERATORS ----------
 var usedNames = [];
-function rollWeapon(baseId, minRar){
+function rollWeapon(baseId, minRar, loot){
   var base = null; BASES.forEach(function(b){ if (b.id===baseId) base=b; });
   var rar, roll = Math.random()*100;
   if (minRar !== undefined) rar = minRar;
+  else if (loot){ if (roll < 25) rar = 1; else if (roll < 60) rar = 2; else if (roll < 85) rar = 3; else rar = 4; }
   else if (roll < 22) rar = 0; else if (roll < 52) rar = 1; else if (roll < 78) rar = 2; else if (roll < 92) rar = 3; else rar = 4;
   var dmg = base.dmg + ri(RARITY[rar].bonus[0], RARITY[rar].bonus[1]);
   var mag = base.mag + (rar >= 2 ? 2 : 0);
@@ -237,7 +252,7 @@ function rollWeapon(baseId, minRar){
   return { base:base.id, baseName:base.name, short:base.short, rar:rar, dmg:dmg, mag:mag, perk:perk, perk2:perk2, tuned:0, name:name };
 }
 function rollZombie(budget){
-  var hpBonus = S.wave >= 4 ? Math.floor((S.wave - 3) / 2) : 0;
+  var hpBonus = S.wave >= 4 ? Math.floor((S.wave - 2) / 2) : 0;
   var pool = ZTYPES.filter(function(t){ return t.cost <= budget; });
   if (!pool.length) pool = [ZTYPES[0]];
   var t = pick(pool);
@@ -304,6 +319,7 @@ function killScrap(z){
 }
 function creditKill(z, byHeadshot){
   var n = killScrap(z);
+  if (wPerk("Gold Rounds")) n += 3;
   if (byHeadshot) n += hasPerk("deadeye") ? 6 : 4;
   gainScrap(n); S.nightScrap += n; S.waveScrap += n;
   S.kills++; S.waveKills++; S.killChain++;
@@ -320,18 +336,19 @@ function creditKill(z, byHeadshot){
 function startWave(){
   S.modifier = rollModifier(); S.lastMod = S.modifier;
   if (hasPerk("grease")) S.bar = clamp(S.bar + 6, 0, 50);
-  if (S.shopDmg){ S.flags.dmgUp = true; S.shopDmg = false; }
   buildWave();
   S.mode = "waveintro"; S.sel = 0; paint();
 }
 function nextZombie(){
   S.z = S.queue.shift() || null;
   if (!S.z){ waveClear(); return; }
+  S.z.fresh = true;
   if (S.sparkCarry > 0){ S.z.hp -= S.sparkCarry; S.sparkCarry = 0; if (S.z.hp <= 0){ creditKill(S.z, false); S.lastMsg = "Chain Spark arcs off your last kill and drops the next one before it even reaches the light. "; nextZombie(); return; } }
   S.mode = "combat"; S.sel = 0; paint();
 }
 function zombieAdvance(){
   var z = S.z; if (!z) return;
+  if (z.frozen > 0){ z.frozen = 0; S.lastMsg += "It's chilled stiff — it can't close in. "; return; }
   // Fire Rounds burn ticks as it comes
   if (z.burn > 0){ z.hp -= 1; z.burn--; if (z.hp <= 0){ var n0 = creditKill(z, false); S.lastMsg += "The burning one collapses in a heap of sparks. +" + n0 + " scrap. "; nextZombie(); return; } }
   var steps = 1;
@@ -356,6 +373,11 @@ function zombieAdvance(){
         return;
       } else {
         hurt(ri(z.type.hit[0], z.type.hit[1]), "The " + z.type.name);
+        if (S.over) return;
+        if (hasPerk("barbed")){
+          z.hp -= 2; S.lastMsg += "The barbed wire bites back — 2 damage. ";
+          if (z.hp <= 0){ var nb = creditKill(z, false); S.lastMsg += "It dies on the wire. +" + nb + " scrap. "; if (z.type.screams) S.screamAura = false; nextZombie(); }
+        }
         return;
       }
     }
@@ -374,23 +396,31 @@ function afterAction(){
 function doShoot(){
   var z = S.z, w = S.weapon;
   if (!wPerk("Bottomless") && S.ammo <= 0){ S.lastMsg = "Click. Empty. Reload or swing — it's still coming. "; paint(); return; }
-  if (!wPerk("Bottomless")) S.ammo--;
   S.lastMsg = "";
+  if (!wPerk("Bottomless")){
+    if (wPerk("Hair Trigger") && Math.random() < 0.25) S.lastMsg = "Hair Trigger — that shot was free. ";
+    else S.ammo--;
+  }
   if (z.plink > 0 && !wPerk("Hollow Points")){
-    z.plink--; S.lastMsg = "PLINK. Your shot sparks off the plating — that's the armor eating one. ";
+    z.plink--; S.lastMsg += "PLINK. Your shot sparks off the plating — that's the armor eating one. ";
   } else {
-    var dmg = w.dmg + (S.flags.dmgUp ? 1 : 0);
-    if (w.base === "shotgun" || w.base === "sawed") dmg += (z.dist === 2 ? -1 : 2);
+    var dmg = w.dmg + S.dmgBonus + (hasPerk("veteran") ? 1 : 0);
+    if (w.base === "shotgun" || w.base === "sawed" || w.base === "sweeper") dmg += (z.dist === 2 ? -1 : 2);
     if (w.base === "rifle" && z.dist === 2) dmg += 1;
     if (w.base === "fifty") dmg += 1;
     if (wPerk("Explosive Rounds")) dmg += 1;
+    if (wPerk("Silver Rounds") && (z.type.id === "brute" || z.type.id === "armored")) dmg += 2;
+    if (hasPerk("quick") && z.fresh) dmg += 2;
     if (wPerk("Executioner") && z.dist === 0) dmg *= 2;
     if (wPerk("Last Word") && S.hp <= 20) dmg *= 2;
-    if (wPerk("Lucky Charm") && Math.random() < 0.2){ dmg *= 2; S.lastMsg = "🍀 Lucky hit! "; }
+    if (wPerk("Lucky Charm") && Math.random() < 0.2){ dmg *= 2; S.lastMsg += "🍀 Lucky hit! "; }
     dmg = Math.max(1, dmg);
-    z.hp -= dmg;
+    z.hp -= dmg; z.fresh = false;
     S.lastMsg += "Hit — " + dmg + " damage. ";
     if (wPerk("Fire Rounds") && z.hp > 0) z.burn = 2;
+    if (w.base === "flamer" && z.hp > 0) z.burn = 2;
+    if (wPerk("Frost Rounds") && z.hp > 0) z.frozen = 1;
+    if (w.base === "thumper") S.sparkCarry += 2;
   }
   if (z.hp <= 0){
     var n = creditKill(z, false);
@@ -451,7 +481,7 @@ function resolveHeadshot(){
 }
 function waveClear(){
   S.z = null;
-  var bonus = 2 * S.wave;
+  var bonus = 2 * S.wave * (hasPerk("owl") ? 2 : 1);
   gainScrap(bonus); S.nightScrap += bonus; S.waveScrap += bonus;
   if (S.wave > records.bestWave){ records.bestWave = S.wave; saveRecords(); }
   if (S.kills > records.bestKills){ records.bestKills = S.kills; saveRecords(); }
@@ -462,7 +492,6 @@ function gameOver(){
 }
 // ---------- INTERMISSION ----------
 function toIntermission(){
-  S.flags.dmgUp = false;
   // ~40% of intermissions, an event walks up to the barricade first
   var avail = EVENTS.filter(function(e){ return S.eventsUsed.indexOf(e.id) < 0; });
   if (avail.length && Math.random() < 0.4){
@@ -483,12 +512,13 @@ function resolveEvent(idx){
   S.mode = "eventresult"; S.sel = 0; paint();
 }
 function shopRepair(){ if (bank.scrap < 25 || S.bar >= 50) return; loseScrap(25); S.bar = clamp(S.bar + 20, 0, 50); S.lastMsg = "Barricade patched up. "; paint(); }
-function shopAmmo(){ if (bank.scrap < 20) return; loseScrap(20); S.shopDmg = true; S.ammo = S.weapon.mag; S.lastMsg = "Ammo crate cracked open — +1 damage next wave, mag topped off. "; paint(); }
+function shopAmmo(){ if (bank.scrap < 20 || S.dmgBonus >= 4) return; loseScrap(20); S.dmgBonus += 1; S.ammo = S.weapon.mag; S.lastMsg = "Match-grade rounds loaded — +1 damage for the REST of the night (now +" + S.dmgBonus + "), mag topped off. "; paint(); }
 function shopHeal(){ if (bank.scrap < 30 || S.hp >= 100) return; loseScrap(30); heal(30); S.lastMsg = "Patched up. "; paint(); }
 function shopMystery(){
   if (bank.scrap < 40) return;
   loseScrap(40);
-  S.mystery = rollWeapon(pick(bank.bases), undefined);
+  S.mystery = rollWeapon(pick(bank.bases), undefined, true);
+  if (S.mystery.rar < S.weapon.rar) S.mystery = rollWeapon(S.mystery.base, S.weapon.rar);
   S.mode = "mystery"; S.sel = 0; paint();
 }
 function gunsmithCost(){ return S.weapon && S.weapon.rar >= 4 ? 60 : 60 + (S.weapon ? S.weapon.rar : 0) * 30; }
@@ -504,7 +534,7 @@ function shopGunsmith(){
   loseScrap(gunsmithCost());
   w.rar += 1;
   var rolled = base.dmg + ri(RARITY[w.rar].bonus[0], RARITY[w.rar].bonus[1]);
-  if (rolled > w.dmg) w.dmg = rolled;
+  w.dmg = Math.max(rolled, w.dmg + 1);
   w.mag += 1;
   if (RARITY[w.rar].perk && !w.perk){ w.perk = pick(WPERKS); if (w.perk === "Drum Mag") w.mag += 4; }
   else if (w.rar === 4 && w.perk && !w.perk2){ do { w.perk2 = pick(WPERKS); } while (w.perk2 === w.perk); if (w.perk2 === "Drum Mag") w.mag += 4; }
@@ -660,6 +690,7 @@ function paint(){
       (znotes.length ? '<div class="note">' + znotes.join(" · ") + '</div>' : '') +
       '</div>' +
       (S.lastMsg ? '<p class="body">' + S.lastMsg + '</p>' : '<p class="body">It\'s coming. Your move.</p>') +
+      '<p class="body center small">🔫 ' + weaponLine(S.weapon) + (S.dmgBonus ? ' · <b>+' + S.dmgBonus + ' match-grade</b>' : '') + '</p>' +
       focusMenu(menuOpts, "act");
   } else if (S.mode === "headshot"){
     menuOpts = [ { label:"🎯", fn:function(){ resolveHeadshot(); } } ];
@@ -684,7 +715,7 @@ function paint(){
   } else if (S.mode === "shop"){
     menuOpts = [
       { label:"🧱 Repair barricade +20 — 25 🪙", fn:function(){ shopRepair(); } },
-      { label:"📦 Ammo crate (+1 DMG next wave) — 20 🪙", fn:function(){ shopAmmo(); } },
+      { label:"📦 Match-grade rounds (+1 DMG, rest of night) — 20 🪙", fn:function(){ shopAmmo(); } },
       { label:"❤️ Heal 30 HP — 30 🪙", fn:function(){ shopHeal(); } },
       { label:"❓ Mystery weapon — 40 🪙", fn:function(){ shopMystery(); } },
       { label:"🔧 Gunsmith — upgrade my gun — " + gunsmithCost() + " 🪙", fn:function(){ shopGunsmith(); } },

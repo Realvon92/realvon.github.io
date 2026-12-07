@@ -65,6 +65,9 @@
 // upgrade the gun in hand; better guns come from the mystery crate or
 // drops mid-fight. All other damage boosts removed. A run now saves
 // itself — leave mid-night and the night (and your gun) resume as left.
+// DZ-5 — Von asked why damage topped out at 9: rarity bonus caps at +4
+// and Legendary fine-tuning was capped at +3 visits. The cap is GONE —
+// the gunsmith fine-tunes forever now; the price climbs 40 per visit.
 
 function rnd(n){ return Math.floor(Math.random()*n); }
 function pick(a){ return a[rnd(a.length)]; }
@@ -559,14 +562,16 @@ function shopMystery(){
   if (S.mystery.rar < S.weapon.rar) S.mystery = rollWeapon(S.mystery.base, S.weapon.rar);
   S.mode = "mystery"; S.sel = 0; paint();
 }
-function gunsmithCost(){ return S.weapon && S.weapon.rar >= 4 ? 60 : 60 + (S.weapon ? S.weapon.rar : 0) * 30; }
+function gunsmithCost(){
+  if (S.weapon && S.weapon.rar >= 4) return 60 + (S.weapon.tuned || 0) * 40;
+  return 60 + (S.weapon ? S.weapon.rar : 0) * 30;
+}
 function shopGunsmith(){
   var w = S.weapon; if (!w || bank.scrap < gunsmithCost()) return;
   var base = null; BASES.forEach(function(b){ if (b.id === w.base) base = b; });
   if (w.rar >= 4){
-    if ((w.tuned || 0) >= 3){ S.lastMsg = "The gunsmith shakes his head — this gun is all it can be. "; paint(); return; }
-    loseScrap(60); w.tuned = (w.tuned || 0) + 1; w.dmg += 1;
-    S.lastMsg = "Fine-tuned by hand — " + w.name + " now hits for " + w.dmg + ". ";
+    loseScrap(gunsmithCost()); w.tuned = (w.tuned || 0) + 1; w.dmg += 1;
+    S.lastMsg = "Fine-tuned by hand — " + w.name + " now hits for " + w.dmg + ". The gunsmith grins: 'Bring more scrap, I'll keep going.' ";
     paint(); return;
   }
   loseScrap(gunsmithCost());
@@ -662,7 +667,7 @@ function paint(){
     html = '<div class="kicker">Bragg Boulevard · The 910</div><h1>DEADZONE:<br>FAYETTEVILLE</h1><div class="bigemoji">🧟‍♂️</div>' +
       '<p class="sub">You are the best shot left in Fayetteville.</p>' +
       '<p class="body center">The horde comes in waves all night — your gun, your barricade, <b>your calls</b>. Survive to dawn at Wave 10, then decide if you stay out past it. No two nights are ever the same.</p>' +
-      '<p class="body center small">🪙 Scrap bank: <b>' + bank.scrap + '</b>' + (records.bestWave ? ' · Best wave: <b>' + records.bestWave + '</b> · Nights survived: <b>' + records.nights + '</b>' : '') + ' · Build <b>DZ-4</b></p>' +
+      '<p class="body center small">🪙 Scrap bank: <b>' + bank.scrap + '</b>' + (records.bestWave ? ' · Best wave: <b>' + records.bestWave + '</b> · Nights survived: <b>' + records.nights + '</b>' : '') + ' · Build <b>DZ-5</b></p>' +
       focusMenu(menuOpts);
   } else if (S.mode === "locker"){
     menuOpts = [];

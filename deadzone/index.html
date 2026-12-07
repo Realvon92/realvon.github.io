@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=600, height=600, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<title>Deadzone: Fayetteville — Last Stand · A Game for Ray-Ban Display</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { background:#000; color:#f2efe6; font-family: Georgia, 'Times New Roman', serif; overflow:hidden; }
+  #stage { width:600px; height:600px; margin:0 auto; position:relative; padding:18px 26px 12px; display:flex; flex-direction:column; }
+  @media (max-width:620px){ #stage{ width:100vw; height:100vh; padding:14px 14px; } }
+  .kicker { color:#e0483e; letter-spacing:3px; font-size:15px; text-transform:uppercase; text-align:center; }
+  h1 { font-size:50px; text-align:center; line-height:1.05; margin:10px 0 4px; color:#fff; }
+  h2 { font-size:29px; line-height:1.15; margin:6px 0 8px; color:#fff; }
+  .sub { text-align:center; color:#bdb49e; font-size:19px; font-style:italic; }
+  .body { font-size:22px; line-height:1.32; color:#efe9da; margin:8px 0; }
+  .body b { color:#e8b33c; }
+  .small { font-size:18px; color:#bdb49e; }
+  .hud { display:flex; justify-content:space-between; font-size:16px; color:#9d9582; border-bottom:1px solid #333; padding-bottom:6px; margin-bottom:8px; letter-spacing:1px; }
+  .hud .gold { color:#e8b33c; }
+  .hint { text-align:center; color:#77705f; font-size:15px; margin-top:8px; font-style:italic; }
+  .bigemoji { text-align:center; font-size:58px; margin:4px 0; }
+  .center { text-align:center; }
+  .opts { margin-top:auto; display:flex; flex-direction:column; gap:8px; }
+  .opt { border:2px solid #3d3d3d; border-radius:12px; padding:10px 13px; font-size:21px; color:#ddd6c4; background:#0a0a0a; cursor:pointer; line-height:1.2; text-align:center; }
+  .opt.sel { border-color:#e8b33c; color:#fff; background:#1c1503; }
+  .focus { margin-top:auto; display:flex; flex-direction:column; gap:7px; }
+  .fside { text-align:center; color:#8a8271; font-size:18px; padding:4px 10px; cursor:pointer; line-height:1.2; }
+  .fcur { border:3px solid #e8b33c; background:#1c1503; color:#fff; border-radius:14px; padding:15px 14px; font-size:25px; text-align:center; cursor:pointer; line-height:1.25; }
+  .fpos { text-align:center; color:#77705f; font-size:14px; }
+  .card { border:2px solid #6b5a2a; border-radius:14px; background:#0d0b06; padding:13px 16px 11px; }
+  .zcard { border:2px solid #7a2d26; border-radius:14px; background:#140806; padding:13px 16px 11px; }
+  .who { display:flex; align-items:center; gap:12px; margin-bottom:6px; }
+  .who .emo { font-size:46px; line-height:1; }
+  .who .nm { font-size:22px; color:#fff; }
+  .who .rl { font-size:16px; color:#e8b33c; letter-spacing:1px; text-transform:uppercase; }
+  .ask { font-size:22px; line-height:1.33; color:#efe9da; }
+  .note { text-align:center; color:#e8b33c; font-size:18px; font-style:italic; margin:5px 0; }
+  .warn { color:#ff8a75; }
+  .pips { font-size:22px; letter-spacing:3px; }
+  .dist { display:flex; gap:8px; justify-content:center; margin:8px 0 2px; }
+  .dstep { border:2px solid #3d3d3d; border-radius:10px; padding:5px 12px; font-size:17px; color:#8a8271; }
+  .dstep.on { border-color:#e0483e; color:#fff; background:#2a0d0a; }
+  .flash { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; border:3px solid #e8b33c; border-radius:16px; background:#241a02; cursor:pointer; padding:20px; }
+  .flash .big { font-size:40px; color:#ffd94d; text-align:center; line-height:1.2; }
+  .row { display:flex; justify-content:space-between; font-size:19px; padding:4px 2px; border-bottom:1px solid #2c2c2c; }
+  .rar0 { color:#cfcfcf; } .rar1 { color:#7dd87d; } .rar2 { color:#6db9f2; } .rar3 { color:#c39bf2; } .rar4 { color:#ffd94d; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script>
+"use strict";
+// ================= DEADZONE: FAYETTEVILLE — LAST STAND =================
+// You're the best shot left in Fayetteville. The horde comes in waves all
+// night — your gun, your barricade, your calls. Survive to dawn (Wave 10),
+// then decide: bank it, or stay out past dawn. Waves, zombies, loot and
+// events are all generated — no two nights are ever the same.
+
+function rnd(n){ return Math.floor(Math.random()*n); }
+function pick(a){ return a[rnd(a.length)]; }
+function ri(lo,hi){ return lo + rnd(hi-lo+1); }
+function clamp(v,lo,hi){ return Math.max(lo, Math.min(hi, v)); }
+
+// ---------- WEAPONS ----------
+var BASES = [
+ { id:"pistol",   name:"Pistol",            short:"Pistol",   dmg:2, mag:8,  cost:0 },
+ { id:"revolver", name:"Grandpa's Revolver",short:"Revolver", dmg:3, mag:6,  cost:0 },
+ { id:"smg",      name:"SMG",               short:"SMG",      dmg:2, mag:14, cost:100 },
+ { id:"shotgun",  name:"Pump Shotgun",      short:"Shotgun",  dmg:3, mag:6,  cost:120 },
+ { id:"rifle",    name:"Hunting Rifle",     short:"Rifle",    dmg:3, mag:5,  cost:150 },
+ { id:"crossbow", name:"Crossbow",          short:"Crossbow", dmg:3, mag:4,  cost:150 },
+ { id:"ar",       name:"AR",                short:"AR",       dmg:3, mag:16, cost:220 },
+ { id:"lmg",      name:"LMG",               short:"LMG",      dmg:2, mag:24, cost:300 }
+];
+var RARITY = [
+ { n:"Common",    bonus:[0,0], perk:false },
+ { n:"Uncommon",  bonus:[0,1], perk:false },
+ { n:"Rare",      bonus:[1,1], perk:true },
+ { n:"Epic",      bonus:[1,2], perk:true },
+ { n:"Legendary", bonus:[2,2], perk:true }
+];
+var WPERKS = ["Chain Spark","Bottomless","Hollow Points","Vampire Rounds","Drum Mag","Executioner","Fire Rounds","Scrap Magnet","Steady Hands","Last Word"];
+var WPERK_TXT = {
+ "Chain Spark":"a kill splashes 1 damage onto the next one in line",
+ "Bottomless":"never needs reloading",
+ "Hollow Points":"punches straight through armor plating",
+ "Vampire Rounds":"every 5th kill heals you 2 HP",
+ "Drum Mag":"+4 magazine size",
+ "Executioner":"double damage to anything ON YOU",
+ "Fire Rounds":"hits set them burning — 1 damage as they advance, twice",
+ "Scrap Magnet":"+25% scrap from every kill",
+ "Steady Hands":"headshot windows stay open longer",
+ "Last Word":"at low HP, this gun hits twice as hard"
+};
+var NAME_PRE = ["Lil","Midnight","Bragg Blvd","Cape Fear","910","Hush","Big","Saint","Doctor","Captain","Lucky","Old"];
+var NAME_SUF = ["of the Creek","Jr.","the Confessor","the Lullaby","of Hay Street","the Reckoning","Two-Tone","the Sermon","of Cross Creek","the Night Shift","the Landlord","of the 910"];
+
+// ---------- PLAYER PERKS ----------
+var PPERKS = [
+ { id:"thick",  name:"Thick Skin",   cost:0,   txt:"Take 25% less damage from hits." },
+ { id:"hands",  name:"Fast Hands",   cost:150, txt:"Reloading doesn't let them advance." },
+ { id:"second", name:"Second Wind",  cost:250, txt:"Once a night, death itself misses — revive at 25 HP." },
+ { id:"deadeye",name:"Deadeye",      cost:175, txt:"Headshot windows stay open longer." },
+ { id:"grease", name:"Grease Monkey",cost:175, txt:"Barricade auto-repairs +3 every wave." },
+ { id:"adren",  name:"Adrenaline",   cost:175, txt:"Every 6th kill restores 1 HP." },
+ { id:"loud",   name:"Loudmouth",    cost:100, txt:"They all come for YOU — barricade stays untouched." },
+ { id:"medic",  name:"Medic",        cost:200, txt:"Healing works 50% better." }
+];
+function pperk(id){ for (var i=0;i<PPERKS.length;i++) if (PPERKS[i].id===id) return PPERKS[i]; return null; }
+
+// ---------- ZOMBIES ----------
+var ZTYPES = [
+ { id:"shambler", name:"Shambler", e:"🧟", hp:3, cost:2, hit:[6,6] },
+ { id:"sprinter", name:"Sprinter", e:"🧟‍♂️", hp:2, cost:2, hit:[7,7], fast:true },
+ { id:"spitter",  name:"Spitter",  e:"🤢", hp:3, cost:3, hit:[6,6], spit:true },
+ { id:"chewer",   name:"Chewer",   e:"🦷", hp:4, cost:3, hit:[0,0], chews:true },
+ { id:"exploder", name:"Exploder", e:"💣", hp:2, cost:3, hit:[0,0], boom:true },
+ { id:"screamer", name:"Screamer", e:"😱", hp:3, cost:4, hit:[6,6], screams:true },
+ { id:"armored",  name:"Armored",  e:"🪖", hp:4, cost:4, hit:[8,8], plated:true },
+ { id:"brute",    name:"Brute",    e:"🧌", hp:10, cost:6, hit:[10,10] }
+];
+var ZMODS = [
+ { id:"burning", name:"Burning", txt:"melee against it burns you" },
+ { id:"fresh",   name:"Fresh",   txt:"extra HP" },
+ { id:"rotting", name:"Rotting", txt:"falls apart — bonus scrap" },
+ { id:"wired",   name:"Wired",   txt:"advances faster" },
+ { id:"plated",  name:"Plated",  txt:"needs an extra plink shot" },
+ { id:"rich",    name:"Rich",    txt:"drops double scrap" }
+];
+var ORIGINS = ["turned Fort Liberty soldier","something that crawled out of Cross Creek","ex-line cook from Skibo Rd","still wearing a Goodyear uniform","former Market House tour guide","a Bragg Blvd street preacher","an ex-Fayetteville State student","a Cape Fear River fisherman","a former Cumberland County deputy","an ex-delivery driver off Raeford Rd","a Yadkin Rd barber","the night manager from a Skibo Rd motel","a former high school linebacker","an ex-lifeguard from Lake Rim Park","a Hay Street bartender","a former postal carrier","a Goodyear line lead","an ex-tow truck driver","a former church drummer","a Cross Creek mall security guard"];
+var WAVE_LINES = ["They smell the generator.","Something's moving in the tree line.","The streetlights just went out.","You hear them before you see them.","The fog's rolling in off the river.","Every dog in the 910 just went quiet.","The barricade creaks. So do they.","Moon's up. So are they.","A car alarm sings their dinner bell.","The night is young and so is the horde."];
+var DAWN_LINES = ["DAY BREAKS: THE BLOCK ON BRAGG BLVD STILL STANDS","DAWN EDITION: ONE MAN, ONE WALL, ZERO BREACHES","THE 910 WAKES UP — BECAUSE HE NEVER SLEPT","HEADLINE: THE LEGEND OF THE 910 ADDS ANOTHER NIGHT","SUNRISE OVER CROSS CREEK — AND HE'S STILL ON THE WALL","THE HORDE CAME FOR FAYETTEVILLE. FAYETTEVILLE SAID NO."];
+var OVER_LINES = ["The block falls — but the story doesn't.","They got the wall. They'll never get the legend.","Every wall falls. His just fell later than most.","The 910 will sing about this night.","He held longer than anyone had a right to.","The barricade's gone. The name isn't."];
+// ---------- EVENTS ----------
+// Story cards between waves. His call, always — the dice decide what the
+// call brings, the game never grades the choice.
+var EVENTS = [
+ { id:"survivor", t:"A woman with a backpack limps up to the barricade, hands high. \"I can be useful. Please. Just for the night.\"",
+   ch:[ { l:"Let her in", out:[
+      { w:5, x:"She's a mechanic. Before dawn she has your generator purring — headshot windows feel longer all night.", fx:function(){ S.flags.steadyNight=true; } },
+      { w:3, x:"She eats, sleeps in the corner, and leaves a thank-you note and a handful of scrap on the barricade.", fx:function(){ gainScrap(12); } },
+      { w:2, x:"You wake to a lighter pack — she slipped out before dawn with some of your scrap. The note just says 'sorry.'", fx:function(){ loseScrap(20); } } ] },
+        { l:"Turn her away", out:[
+      { w:1, x:"She nods like she expected it and fades toward Hay Street. The night feels colder. Nothing else changes.", fx:function(){} } ] } ] },
+ { id:"truck", t:"An abandoned Fort Liberty supply truck sits two blocks down, doors swinging. Could be gold. Could be a trap.",
+   ch:[ { l:"Loot the truck", out:[
+      { w:5, x:"Jackpot — crates of salvage and parts. You haul it back grinning.", fx:function(){ gainScrap(30); } },
+      { w:3, x:"A medkit and half a crate of ammo supplies. Your gun feels meaner already.", fx:function(){ heal(15); S.flags.dmgUp=true; } },
+      { w:2, x:"Tripwire. The blast knocks you flat and rings your ears — but you're walking. Barely.", fx:function(){ hurt(10, "The blast"); } } ] },
+        { l:"Leave it", out:[
+      { w:1, x:"You leave it for braver or dumber men. The doors swing all night, unbothered.", fx:function(){} } ] } ] },
+ { id:"radio", t:"The radio crackles: a kid's voice. \"Is anybody alive? We're in the place with the big market house. Please.\"",
+   ch:[ { l:"Answer the kid", out:[
+      { w:5, x:"His mama's a nurse — she talks you through patching yourself up proper over the radio.", fx:function(){ heal(20); } },
+      { w:5, x:"The kid marks a supply cache his dad hid. You fetch it at a jog — clean and quick.", fx:function(){ gainScrap(18); } } ] },
+        { l:"Stay silent", out:[
+      { w:1, x:"Silence is armor. You keep it on. The radio goes quiet, eventually.", fx:function(){} } ] } ] },
+ { id:"church", t:"Half the horde is standing dead-still in a Hay Street church lot, facing the steeple. Your shortcut home runs right through them.",
+   ch:[ { l:"Go through them", out:[
+      { w:6, x:"You wade in swinging and shooting and come out the other side covered in somebody else's mess — and their pockets' worth of scrap.", fx:function(){ hurt(ri(4,9), "The church lot"); gainScrap(35); } },
+      { w:4, x:"They never even turn around. You walk through a congregation of the dead like you own the aisle. Because you do.", fx:function(){ gainScrap(15); } } ] },
+        { l:"Go around", out:[
+      { w:1, x:"Long way home. Quiet shoes, quiet street, nothing lost but time.", fx:function(){} } ] } ] },
+ { id:"soldier", t:"A wounded soldier is slumped at the fence line, sidearm in his lap. He's breathing. For now.",
+   ch:[ { l:"Help him up", out:[
+      { w:7, x:"He presses his spare mag and a range trick into your hand — 'aim for the neck, the head moves too much.' Your gun feels sharper.", fx:function(){ S.flags.dmgUp=true; } },
+      { w:3, x:"He turns mid-thank-you. It's fast and it's ugly and it costs you — but the fence stays yours.", fx:function(){ hurt(8, "The soldier"); } } ] },
+        { l:"Handle it quietly", out:[
+      { w:1, x:"You do what the night requires. His pockets hold a little scrap and a photograph you don't look at twice.", fx:function(){ gainScrap(8); } } ] } ] },
+ { id:"dog", t:"A skinny dog is at the fence, barking at the dark — at things you can't see yet. It's got a good nose and no fear.",
+   ch:[ { l:"Feed it (5 scrap)", out:[
+      { w:1, x:"The dog adopts the barricade. Every twitch of its ears is an early warning — you shoot calmer all night.", fx:function(){ loseScrap(5); S.flags.steadyNight=true; } } ] },
+        { l:"Shoo it off", out:[
+      { w:1, x:"It gives you one long look and trots off toward Raeford Rd. The fence feels emptier.", fx:function(){} } ] } ] },
+ { id:"generator", t:"The generator is sputtering — lights flickering, hum stuttering. If it dies mid-wave, you're fighting in the dark.",
+   ch:[ { l:"Fix it now", out:[
+      { w:1, x:"Twenty minutes of grease and cursing and she hums like new. The wall is lit up bright all night.", fx:function(){ S.flags.steadyNight=true; } } ] },
+        { l:"Leave it be", out:[
+      { w:5, x:"It holds. Mostly. A flicker here and there keeps you honest.", fx:function(){} },
+      { w:5, x:"It dies at the worst moment — you're fighting the next wave in fog and dark.", fx:function(){ S.flags.forceFog=true; } } ] } ] },
+ { id:"trader", t:"A stranger with a handcart offers a trade: 20 scrap for a sealed ammo tin. \"Military grade. Probably. No refunds in the apocalypse.\"",
+   ch:[ { l:"Trade 20 scrap", out:[
+      { w:5, x:"Real deal — match-grade rounds. Your gun hits harder for the rest of the night.", fx:function(){ loseScrap(20); S.flags.dmgUp=true; } },
+      { w:5, x:"The tin is full of bottle caps and regret. He's gone before you turn around.", fx:function(){ loseScrap(20); } } ] },
+        { l:"Refuse", out:[
+      { w:1, x:"He shrugs and wheels his cart into the dark. 'Your wall, your rules.' He's not wrong.", fx:function(){} } ] } ] }
+];
+
+// ---------- PERSISTENCE ----------
+function loadJSON(k, d){ try{ var v=localStorage.getItem(k); return v?JSON.parse(v):d; }catch(e){ return d; } }
+function saveJSON(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+var bank = loadJSON("deadzone_bank_v1", { scrap:0, bases:["pistol","revolver"], perks:["thick"] });
+var records = loadJSON("deadzone_records_v1", { bestWave:0, bestKills:0, totalKills:0, nights:0, gunKills:{} });
+function saveBank(){ saveJSON("deadzone_bank_v1", bank); }
+function saveRecords(){ saveJSON("deadzone_records_v1", records); }
+function gainScrap(n){ bank.scrap += n; saveBank(); }
+function loseScrap(n){ bank.scrap = Math.max(0, bank.scrap - n); saveBank(); }
+
+// ---------- RUN STATE ----------
+var S = null;
+function newRun(){
+  S = { mode:"title", sel:0, hp:100, bar:50, wave:0, weapon:null, ammo:0, perks:[],
+        queue:[], z:null, kills:0, headshots:0, nightScrap:0, killChain:0, vampCount:0,
+        usedSecond:false, modifier:null, lastMod:null, flags:{}, eventsUsed:[], lastMsg:"",
+        waveKills:0, waveScrap:0, sparkCarry:0, over:false, dawned:false, shopDmg:false };
+}
+newRun();
+var menuOpts = [];
+var stage = document.getElementById("stage");
+
+// ---------- GENERATORS ----------
+var usedNames = [];
+function rollWeapon(baseId, minRar){
+  var base = null; BASES.forEach(function(b){ if (b.id===baseId) base=b; });
+  var rar, roll = Math.random()*100;
+  if (minRar !== undefined) rar = minRar;
+  else if (roll < 30) rar = 0; else if (roll < 60) rar = 1; else if (roll < 82) rar = 2; else if (roll < 94) rar = 3; else rar = 4;
+  var dmg = base.dmg + ri(RARITY[rar].bonus[0], RARITY[rar].bonus[1]);
+  var mag = base.mag + (rar >= 2 ? 2 : 0);
+  var perk = RARITY[rar].perk ? pick(WPERKS) : null;
+  if (perk === "Drum Mag") mag += 4;
+  var name, tries = 0;
+  do { name = pick(NAME_PRE) + " " + base.short + " " + pick(NAME_SUF); tries++; } while (usedNames.indexOf(name) >= 0 && tries < 12);
+  usedNames.push(name);
+  return { base:base.id, baseName:base.name, short:base.short, rar:rar, dmg:dmg, mag:mag, perk:perk, name:name };
+}
+function rollZombie(budget){
+  var hpBonus = S.wave >= 6 ? Math.floor((S.wave - 5) / 2) : 0;
+  var pool = ZTYPES.filter(function(t){ return t.cost <= budget; });
+  if (!pool.length) pool = [ZTYPES[0]];
+  var t = pick(pool);
+  var hp = t.hp + hpBonus;
+  if (S.modifier === "horde") hp = Math.max(1, Math.ceil(hp / 2));
+  if (S.modifier === "quiet") hp += 2;
+  var z = { type:t, hp:hp, maxhp:hp, dist:2, plink:t.plated ? 1 : 0, burn:0, mod:null };
+  if (S.wave >= 4 && Math.random() < 0.25){
+    z.mod = pick(ZMODS);
+    if (z.mod.id === "fresh") { z.hp += 2; z.maxhp += 2; }
+    if (z.mod.id === "plated") z.plink += 1;
+  }
+  if (S.modifier === "golden" && (S.zombieNo % 3 === 2) && !z.mod) z.mod = ZMODS[5];
+  z.origin = pick(ORIGINS);
+  return z;
+}
+function buildWave(){
+  S.wave++;
+  var budget = 6 + 3 * S.wave;
+  if (S.modifier === "horde") budget = Math.floor(budget * 1.6);
+  if (S.modifier === "quiet") budget = Math.floor(budget * 0.6);
+  S.queue = []; S.zombieNo = 0;
+  var spent = 0, guard = 0;
+  while ((budget - spent) >= 2 && guard < 40){
+    var z = rollZombie(budget - spent);
+    spent += z.type.cost; S.queue.push(z); S.zombieNo++; guard++;
+  }
+  if (S.queue.length < 2){ S.queue.push(rollZombie(2)); }
+  S.waveKills = 0; S.waveScrap = 0;
+}
+function rollModifier(){
+  if (S.flags.forceFog){ S.flags.forceFog = false; return "fog"; }
+  if (S.wave < 3) return null;
+  var mods = ["fog","blood","quiet","rain","horde","golden"];
+  var m; var tries = 0;
+  do { m = pick(mods); tries++; } while (m === S.lastMod && tries < 8);
+  return Math.random() < 0.65 ? m : null;
+}
+var MOD_TXT = { fog:"🌫️ FOG — headshot windows are shorter, scrap pays +50%.", blood:"🩸 BLOOD MOON — everything moves faster, scrap pays double.", quiet:"🤫 QUIET NIGHT — fewer of them. Tougher each.", rain:"🌧️ RAIN — Exploders fizzle out in the wet.", horde:"🧟‍♂️ HORDE NIGHT — twice as many, half as tough.", golden:"✨ GOLDEN HOUR — every third one is carrying money." };
+// ---------- HELPERS ----------
+function hasPerk(id){ return S.perks.indexOf(id) >= 0; }
+function heal(n){ if (hasPerk("medic")) n = Math.round(n * 1.5); S.hp = clamp(S.hp + n, 0, 100); }
+function hurt(n, src){
+  if (hasPerk("thick")) n = Math.round(n * 0.75);
+  S.hp -= n;
+  S.lastMsg = src + " got you for " + n + ". ";
+  if (S.hp <= 0 && hasPerk("second") && !S.usedSecond){
+    S.usedSecond = true; S.hp = 25;
+    S.lastMsg += "Second Wind — death itself missed. You're back up at 25 HP. ";
+    return;
+  }
+  if (S.hp <= 0){ S.hp = 0; gameOver(); }
+}
+function killScrap(z){
+  var n = ri(3, 6);
+  if (z.mod && z.mod.id === "rich") n *= 2;
+  if (z.mod && z.mod.id === "rotting") n += 2;
+  if (S.weapon && S.weapon.perk === "Scrap Magnet") n = Math.ceil(n * 1.25);
+  if (S.modifier === "fog") n = Math.ceil(n * 1.5);
+  if (S.modifier === "blood") n *= 2;
+  return n;
+}
+function creditKill(z, byHeadshot){
+  var n = killScrap(z);
+  if (byHeadshot) n += 4;
+  gainScrap(n); S.nightScrap += n; S.waveScrap += n;
+  S.kills++; S.waveKills++; S.killChain++;
+  records.totalKills++;
+  if (S.weapon){ records.gunKills[S.weapon.name] = (records.gunKills[S.weapon.name] || 0) + 1; }
+  saveRecords();
+  if (S.weapon && S.weapon.perk === "Vampire Rounds"){ S.vampCount++; if (S.vampCount % 5 === 0) heal(2); }
+  if (hasPerk("adren") && S.kills % 6 === 0) S.hp = clamp(S.hp + 1, 0, 100);
+  if (S.weapon && S.weapon.perk === "Chain Spark" && S.queue.length > 1){ S.sparkCarry += 1; }
+  return n;
+}
+
+// ---------- COMBAT ----------
+function startWave(){
+  S.modifier = rollModifier(); S.lastMod = S.modifier;
+  if (hasPerk("grease")) S.bar = clamp(S.bar + 3, 0, 50);
+  if (S.shopDmg){ S.flags.dmgUp = true; S.shopDmg = false; }
+  buildWave();
+  S.mode = "waveintro"; S.sel = 0; paint();
+}
+function nextZombie(){
+  S.z = S.queue.shift() || null;
+  if (!S.z){ waveClear(); return; }
+  if (S.sparkCarry > 0){ S.z.hp -= S.sparkCarry; S.sparkCarry = 0; if (S.z.hp <= 0){ creditKill(S.z, false); S.lastMsg = "Chain Spark arcs off your last kill and drops the next one before it even reaches the light. "; nextZombie(); return; } }
+  S.mode = "combat"; S.sel = 0; paint();
+}
+function zombieAdvance(){
+  var z = S.z; if (!z) return;
+  // Fire Rounds burn ticks as it comes
+  if (z.burn > 0){ z.hp -= 1; z.burn--; if (z.hp <= 0){ var n0 = creditKill(z, false); S.lastMsg += "The burning one collapses in a heap of sparks. +" + n0 + " scrap. "; nextZombie(); return; } }
+  var steps = 1;
+  if (z.type.fast) steps = 2;
+  if (z.mod && z.mod.id === "wired") steps += 1;
+  if (S.modifier === "blood") steps += 1;
+  if (S.bar <= 0) steps += 1;
+  if (S.screamAura) steps += 1;
+  for (var i = 0; i < steps; i++){
+    if (z.dist > 0){
+      z.dist--;
+      if (z.type.spit && z.dist === 1){ S.hp -= 3; S.lastMsg += "It spits something foul on the way in — 3 HP gone. "; if (S.hp <= 0){ S.hp = 0; gameOver(); return; } }
+    } else {
+      // ON YOU and still hungry: it hits
+      if (z.type.boom){
+        if (S.modifier === "rain"){ S.lastMsg += "The Exploder's fuse fizzles in the rain — it just claws at you. "; hurt(6, "The Exploder"); }
+        else { S.lastMsg += "💥 The Exploder goes off in your face! "; hurt(12, "The blast"); if (S.over) return; S.z = null; S.waveKills++; nextZombie(); }
+        return;
+      } else if (z.type.chews && !hasPerk("loud")){
+        var bd = ri(5, 8); S.bar = clamp(S.bar - bd, 0, 50);
+        S.lastMsg += "It's eating the barricade — " + bd + " gone. ";
+        return;
+      } else {
+        hurt(ri(z.type.hit[0], z.type.hit[1]), "The " + z.type.name);
+        return;
+      }
+    }
+  }
+}
+function afterAction(){
+  if (S.over) return;
+  if (!S.z) return;
+  zombieAdvance();
+  if (S.over) return;
+  if (!S.z){ paint(); return; }
+  // Headshot window: a heartbeat of pure instinct, ~1 in 4 actions
+  if (Math.random() < 0.25){ openHeadshot(); return; }
+  S.mode = "combat"; paint();
+}
+function doShoot(){
+  var z = S.z, w = S.weapon;
+  if (w.perk !== "Bottomless" && S.ammo <= 0){ S.lastMsg = "Click. Empty. Reload or swing — it's still coming. "; paint(); return; }
+  if (w.perk !== "Bottomless") S.ammo--;
+  S.lastMsg = "";
+  if (z.plink > 0 && w.perk !== "Hollow Points"){
+    z.plink--; S.lastMsg = "PLINK. Your shot sparks off the plating — that's the armor eating one. ";
+  } else {
+    var dmg = w.dmg + (S.flags.dmgUp ? 1 : 0);
+    if (w.base === "shotgun") dmg += (z.dist === 2 ? -1 : 2);
+    if (w.base === "rifle" && z.dist === 2) dmg += 1;
+    if (w.perk === "Executioner" && z.dist === 0) dmg *= 2;
+    if (w.perk === "Last Word" && S.hp <= 20) dmg *= 2;
+    dmg = Math.max(1, dmg);
+    z.hp -= dmg;
+    S.lastMsg = "Hit — " + dmg + " damage. ";
+    if (w.perk === "Fire Rounds" && z.hp > 0) z.burn = 2;
+  }
+  if (z.hp <= 0){
+    var n = creditKill(z, false);
+    S.lastMsg += "Down. +" + n + " scrap. ";
+    if (z.type.screams) S.screamAura = false;
+    nextZombie(); return;
+  }
+  if (z.type.screams) S.screamAura = true;
+  afterAction();
+}
+function doReload(){
+  var w = S.weapon;
+  S.ammo = w.mag;
+  S.lastMsg = "Fresh mag in. ";
+  if (hasPerk("hands")){ S.mode = "combat"; paint(); return; }
+  afterAction();
+}
+function doSwing(){
+  var z = S.z;
+  S.lastMsg = "";
+  var dmg = z.dist === 0 ? 2 : 1;
+  z.hp -= dmg;
+  S.lastMsg = "You swing — " + dmg + " damage. ";
+  if (z.mod && z.mod.id === "burning"){ S.hp -= 2; S.lastMsg += "Its fire bites your arm — 2 HP. "; if (S.hp <= 0){ S.hp = 0; gameOver(); return; } }
+  if (z.hp <= 0){
+    var n = creditKill(z, false);
+    S.lastMsg += "It folds. +" + n + " scrap. ";
+    if (z.type.screams) S.screamAura = false;
+    nextZombie(); return;
+  }
+  if (z.type.screams) S.screamAura = true;
+  afterAction();
+}
+// ---------- HEADSHOT WINDOW ----------
+var hsTimer = null;
+function openHeadshot(){
+  S.mode = "headshot"; paint();
+  var ms = 1200;
+  if (hasPerk("deadeye")) ms += 400;
+  if (S.weapon && S.weapon.perk === "Steady Hands") ms += 300;
+  if (S.flags.steadyNight) ms += 200;
+  if (S.modifier === "fog") ms -= 400;
+  hsTimer = setTimeout(function(){
+    if (S.mode !== "headshot") return;
+    S.lastMsg = "The moment passes. It's still coming. ";
+    S.mode = "combat"; paint();
+  }, Math.max(500, ms));
+}
+function resolveHeadshot(){
+  if (S.mode !== "headshot") return;
+  if (hsTimer) clearTimeout(hsTimer);
+  var z = S.z;
+  S.headshots++;
+  var n = creditKill(z, true);
+  S.lastMsg = "🎯 HEADSHOT. One and done. +" + n + " scrap. ";
+  if (z.type.screams) S.screamAura = false;
+  nextZombie();
+}
+function waveClear(){
+  S.z = null;
+  var bonus = 2 * S.wave;
+  gainScrap(bonus); S.nightScrap += bonus; S.waveScrap += bonus;
+  if (S.wave > records.bestWave){ records.bestWave = S.wave; saveRecords(); }
+  if (S.kills > records.bestKills){ records.bestKills = S.kills; saveRecords(); }
+  S.mode = "waveclear"; S.sel = 0; paint();
+}
+function gameOver(){
+  S.over = true; S.mode = "over"; S.sel = 0; paint();
+}
+// ---------- INTERMISSION ----------
+function toIntermission(){
+  S.flags.dmgUp = false;
+  // ~40% of intermissions, an event walks up to the barricade first
+  var avail = EVENTS.filter(function(e){ return S.eventsUsed.indexOf(e.id) < 0; });
+  if (avail.length && Math.random() < 0.4){
+    S.event = pick(avail); S.eventsUsed.push(S.event.id);
+    S.mode = "event"; S.sel = 0; paint(); return;
+  }
+  S.mode = "shop"; S.sel = 0; paint();
+}
+function resolveEvent(idx){
+  var ch = S.event.ch[idx];
+  var tot = 0; ch.out.forEach(function(o){ tot += o.w; });
+  var r = Math.random() * tot, chosen = ch.out[0];
+  for (var i = 0; i < ch.out.length; i++){ r -= ch.out[i].w; if (r <= 0){ chosen = ch.out[i]; break; } }
+  S.lastMsg = "";
+  chosen.fx();
+  if (S.over) return;
+  S.eventResult = chosen.x;
+  S.mode = "eventresult"; S.sel = 0; paint();
+}
+function shopRepair(){ if (bank.scrap < 25 || S.bar >= 50) return; loseScrap(25); S.bar = clamp(S.bar + 20, 0, 50); S.lastMsg = "Barricade patched up. "; paint(); }
+function shopAmmo(){ if (bank.scrap < 20) return; loseScrap(20); S.shopDmg = true; S.ammo = S.weapon.mag; S.lastMsg = "Ammo crate cracked open — +1 damage next wave, mag topped off. "; paint(); }
+function shopHeal(){ if (bank.scrap < 30 || S.hp >= 100) return; loseScrap(30); heal(30); S.lastMsg = "Patched up. "; paint(); }
+function shopMystery(){
+  if (bank.scrap < 40) return;
+  loseScrap(40);
+  S.mystery = rollWeapon(pick(bank.bases), undefined);
+  S.mode = "mystery"; S.sel = 0; paint();
+}
+function shopPerkSpin(){
+  var pool = PPERKS.filter(function(p){ return S.perks.indexOf(p.id) < 0; });
+  if (!pool.length || bank.scrap < 35) return;
+  S.spin = [];
+  var copy = pool.slice();
+  while (S.spin.length < 3 && copy.length){ S.spin.push(copy.splice(rnd(copy.length), 1)[0]); }
+  S.mode = "perkspin"; S.sel = 0; paint();
+}
+function takePerk(id){
+  loseScrap(35); S.perks.push(id);
+  S.lastMsg = pperk(id).name + " — yours for the night. ";
+  S.mode = "shop"; S.sel = 0; paint();
+}
+function afterWaveNext(){
+  if (S.wave >= 10 && !S.dawned){
+    S.dawned = true;
+    gainScrap(100); S.nightScrap += 100;
+    records.nights++; saveRecords();
+    S.mode = "dawn"; S.sel = 0; paint(); return;
+  }
+  toIntermission();
+}
+function endNight(){
+  if (S.kills > records.bestKills){ records.bestKills = S.kills; saveRecords(); }
+  if (S.wave > records.bestWave){ records.bestWave = S.wave; saveRecords(); }
+  S.over = true; S.mode = "over"; S.sel = 0; paint();
+}
+function sigWeapon(){
+  var best = "", n = 0;
+  for (var k in records.gunKills){ if (records.gunKills[k] > n){ n = records.gunKills[k]; best = k; } }
+  return best ? best + " (" + n + " kills)" : "none yet";
+}
+function buyBase(id){
+  var b = null; BASES.forEach(function(x){ if (x.id === id) b = x; });
+  if (!b || bank.bases.indexOf(id) >= 0 || bank.scrap < b.cost) return;
+  loseScrap(b.cost); bank.bases.push(id); saveBank(); paint();
+}
+function buyPerk(id){
+  var p = pperk(id);
+  if (!p || bank.perks.indexOf(id) >= 0 || bank.scrap < p.cost) return;
+  loseScrap(p.cost); bank.perks.push(id); saveBank(); paint();
+}
+// ---------- RENDER ----------
+function hud(){
+  return '<div class="hud"><span>❤️ ' + S.hp + ' · 🧱 ' + S.bar + '</span><span class="gold">🪙 ' + bank.scrap + '</span><span>🌊 ' + Math.max(1, S.wave) + ' · 💀 ' + S.kills + '</span></div>';
+}
+function focusMenu(opts, verb){
+  var n = opts.length, cur = opts[S.sel];
+  var prev = opts[(S.sel - 1 + n) % n], next = opts[(S.sel + 1) % n];
+  return '<div class="focus"><div class="fside" id="fprev">▲ ' + prev.label + '</div>' +
+    '<div class="fcur" id="fcur">' + cur.label + '</div>' +
+    '<div class="fside" id="fnext">▼ ' + next.label + '</div>' +
+    '<div class="fpos">' + (S.sel + 1) + ' of ' + n + ' — swipe to browse, pinch to ' + (verb || "choose") + '</div></div>';
+}
+function singleBtn(label){ return '<div class="opts"><div class="opt sel" id="singlebtn">' + label + '</div></div>'; }
+function hpPips(z){
+  var s = "";
+  for (var i = 0; i < z.maxhp; i++) s += (i < z.hp ? "▮" : "▯");
+  return s;
+}
+function distHTML(z){
+  var steps = ["FAR", "CLOSE", "ON YOU"];
+  var cur = 2 - z.dist;
+  return '<div class="dist">' + steps.map(function(t, i){ return '<div class="dstep' + (i === cur ? " on" : "") + '">' + t + '</div>'; }).join("") + '</div>';
+}
+function weaponLine(w){
+  if (!w) return "";
+  return '<span class="rar' + w.rar + '">' + RARITY[w.rar].n + '</span> <b>' + w.name + '</b> — DMG ' + w.dmg + ' · MAG ' + w.mag + (w.perk ? ' · ⚡ ' + w.perk : '');
+}
+function paint(){
+  var html = "";
+  if (S.mode === "title"){
+    menuOpts = [
+      { label:"▶ Start the night", fn:function(){ S.mode = "loadoutW"; S.sel = 0; paint(); } },
+      { label:"🔒 The Locker", fn:function(){ S.mode = "locker"; S.sel = 0; paint(); } },
+      { label:"🏆 Hall of Fame", fn:function(){ S.mode = "fame"; S.sel = 0; paint(); } }
+    ];
+    html = '<div class="kicker">Bragg Boulevard · The 910</div><h1>DEADZONE:<br>FAYETTEVILLE</h1><div class="bigemoji">🧟‍♂️</div>' +
+      '<p class="sub">You are the best shot left in Fayetteville.</p>' +
+      '<p class="body center">The horde comes in waves all night — your gun, your barricade, <b>your calls</b>. Survive to dawn at Wave 10, then decide if you stay out past it. No two nights are ever the same.</p>' +
+      '<p class="body center small">🪙 Scrap bank: <b>' + bank.scrap + '</b>' + (records.bestWave ? ' · Best wave: <b>' + records.bestWave + '</b> · Nights survived: <b>' + records.nights + '</b>' : '') + '</p>' +
+      focusMenu(menuOpts);
+  } else if (S.mode === "locker"){
+    menuOpts = [];
+    BASES.forEach(function(b){
+      var owned = bank.bases.indexOf(b.id) >= 0;
+      menuOpts.push({ label:(owned ? "✅ " : "🔒 ") + b.name + " — DMG " + b.dmg + " · MAG " + b.mag + (owned ? " · OWNED" : " · " + b.cost + " 🪙"), fn:(function(id){ return function(){ buyBase(id); }; })(b.id) });
+    });
+    PPERKS.forEach(function(p){
+      var owned = bank.perks.indexOf(p.id) >= 0;
+      menuOpts.push({ label:(owned ? "✅ " : "🔒 ") + p.name + (owned ? " · OWNED" : " · " + p.cost + " 🪙"), fn:(function(id){ return function(){ buyPerk(id); }; })(p.id) });
+    });
+    menuOpts.push({ label:"◀ Back", fn:function(){ S.mode = "title"; S.sel = 0; paint(); } });
+    var cur = menuOpts[S.sel];
+    html = '<div class="kicker">The Locker</div><h2 class="center">Spend the bank, widen the build</h2>' +
+      '<p class="body center">🪙 Scrap bank: <b>' + bank.scrap + '</b></p>' +
+      '<p class="body center small">Unlocks are permanent — new starting guns and perks for every night to come. Pinch a locked item to buy it.</p>' +
+      focusMenu(menuOpts, "buy / select");
+  } else if (S.mode === "loadoutW"){
+    menuOpts = bank.bases.map(function(id){
+      var b = null; BASES.forEach(function(x){ if (x.id === id) b = x; });
+      return { label:"🔫 " + b.name + " — DMG " + b.dmg + " · MAG " + b.mag, fn:(function(bid){ return function(){
+        S.weapon = rollWeapon(bid, pick([0,0,1,2])); S.ammo = S.weapon.mag;
+        S.mode = "loadoutP"; S.sel = 0; paint();
+      }; })(id) };
+    });
+    html = '<div class="kicker">Loadout</div><h2 class="center">Pick your gun</h2>' +
+      '<p class="body center">Every night starts with a fresh roll of your gun — rarity, damage, sometimes a perk of its own.</p>' +
+      focusMenu(menuOpts, "take it");
+  } else if (S.mode === "loadoutP"){
+    menuOpts = bank.perks.map(function(id){
+      var p = pperk(id);
+      return { label:"⚡ " + p.name + " — " + p.txt, fn:(function(pid){ return function(){
+        S.perks = [pid]; S.wave = 0; startWave();
+      }; })(id) };
+    });
+    menuOpts.push({ label:"🚫 No perk — raw", fn:function(){ S.perks = []; S.wave = 0; startWave(); } });
+    html = '<div class="kicker">Loadout</div><h2 class="center">Pick your edge</h2>' +
+      '<p class="body center small">' + weaponLine(S.weapon) + '</p>' +
+      '<p class="body center">One starting perk. More wait at the perk machine between waves — if the scrap holds out.</p>' +
+      focusMenu(menuOpts, "take it");
+  } else if (S.mode === "waveintro"){
+    menuOpts = [ { label:"▶ Here they come", fn:function(){ S.lastMsg = ""; nextZombie(); } } ];
+    html = hud() + '<div class="kicker">Wave ' + S.wave + ' of the night</div><div class="bigemoji">🌊</div>' +
+      '<h2 class="center">WAVE ' + S.wave + '</h2>' +
+      '<p class="body center"><i>"' + WAVE_LINES[S.wave % WAVE_LINES.length] + '"</i></p>' +
+      (S.modifier ? '<p class="note">' + MOD_TXT[S.modifier] + '</p>' : '') +
+      '<p class="body center small">' + S.queue.length + ' of them tonight in this wave. Gun: ' + weaponLine(S.weapon) + '</p>' +
+      singleBtn("▶ Here they come");
+  } else if (S.mode === "combat"){
+    var z = S.z;
+    var shootLabel = "🔫 Shoot" + (S.weapon.perk === "Bottomless" ? " (∞)" : " (" + S.ammo + "/" + S.weapon.mag + ")");
+    menuOpts = [
+      { label:shootLabel, fn:function(){ doShoot(); } },
+      { label:"🔄 Reload", fn:function(){ doReload(); } },
+      { label:"🪓 Swing", fn:function(){ doSwing(); } }
+    ];
+    var zname = (z.mod ? z.mod.name + " " : "") + z.type.name;
+    var znotes = [];
+    if (z.plink > 0) znotes.push("🛡️ plated — first shot pings off");
+    if (z.burn > 0) znotes.push("🔥 burning");
+    if (z.mod) znotes.push(z.mod.txt);
+    html = hud() +
+      '<div class="zcard"><div class="who"><div class="emo">' + z.type.e + '</div><div><div class="nm">' + zname + '</div><div class="rl">' + z.origin + '</div></div></div>' +
+      '<div class="pips">' + hpPips(z) + ' <span class="small">' + z.hp + ' HP</span></div>' +
+      distHTML(z) +
+      (znotes.length ? '<div class="note">' + znotes.join(" · ") + '</div>' : '') +
+      '</div>' +
+      (S.lastMsg ? '<p class="body">' + S.lastMsg + '</p>' : '<p class="body">It\'s coming. Your move.</p>') +
+      focusMenu(menuOpts, "act");
+  } else if (S.mode === "headshot"){
+    menuOpts = [ { label:"🎯", fn:function(){ resolveHeadshot(); } } ];
+    html = hud() + '<div class="flash" id="flash"><div class="big">🎯 HEADSHOT WINDOW</div><div class="big" style="font-size:30px;">PINCH NOW!</div><p class="body center">The ' + S.z.type.name + ' lines up perfect — take the shot!</p></div>';
+  } else if (S.mode === "waveclear"){
+    menuOpts = [ { label:"▶ Catch your breath", fn:function(){ afterWaveNext(); } } ];
+    html = hud() + '<div class="kicker">Wave ' + S.wave + ' cleared</div><div class="bigemoji">🌅</div>' +
+      '<h2 class="center">THE STREET GOES QUIET</h2>' +
+      '<p class="body center">' + S.waveKills + ' down this wave · ' + S.kills + ' tonight.<br>Scrap hauled: <b>' + S.waveScrap + '</b> (incl. clear bonus).<br>❤️ ' + S.hp + ' HP · 🧱 Barricade ' + S.bar + '</p>' +
+      singleBtn("▶ Catch your breath");
+  } else if (S.mode === "event"){
+    menuOpts = S.event.ch.map(function(c, i){ return { label:c.l, fn:(function(j){ return function(){ resolveEvent(j); }; })(i) }; });
+    html = hud() + '<div class="kicker">At the barricade</div>' +
+      '<div class="card"><div class="ask">' + S.event.t + '</div></div>' +
+      '<p class="hint">Your call. It always is.</p>' + focusMenu(menuOpts, "decide");
+  } else if (S.mode === "eventresult"){
+    menuOpts = [ { label:"▶ Back to the wall", fn:function(){ S.mode = "shop"; S.sel = 0; paint(); } } ];
+    html = hud() + '<div class="kicker">How it shook out</div>' +
+      '<div class="card"><div class="ask">' + S.eventResult + '</div></div>' +
+      '<p class="body center">❤️ ' + S.hp + ' · 🧱 ' + S.bar + ' · 🪙 ' + bank.scrap + '</p>' +
+      singleBtn("▶ Back to the wall");
+  } else if (S.mode === "shop"){
+    menuOpts = [
+      { label:"🧱 Repair barricade +20 — 25 🪙", fn:function(){ shopRepair(); } },
+      { label:"📦 Ammo crate (+1 DMG next wave) — 20 🪙", fn:function(){ shopAmmo(); } },
+      { label:"❤️ Heal 30 HP — 30 🪙", fn:function(){ shopHeal(); } },
+      { label:"❓ Mystery weapon — 40 🪙", fn:function(){ shopMystery(); } },
+      { label:"🎰 Perk machine — 35 🪙", fn:function(){ shopPerkSpin(); } },
+      { label:"▶ Next wave", fn:function(){ S.lastMsg = ""; startWave(); } },
+      { label:"🌅 Call it a night", fn:function(){ endNight(); } }
+    ];
+    html = hud() + '<div class="kicker">Intermission</div><h2 class="center">THE WALL HOLDS — FOR NOW</h2>' +
+      '<p class="body center">🪙 <b>' + bank.scrap + '</b> scrap · ❤️ ' + S.hp + ' · 🧱 ' + S.bar + '<br><span class="small">' + weaponLine(S.weapon) + ' · Ammo ' + S.ammo + '/' + S.weapon.mag + '</span></p>' +
+      (S.lastMsg ? '<p class="note">' + S.lastMsg + '</p>' : '<p class="body center small">Spend it, save it, or walk back out there. One more wave is always your call.</p>') +
+      focusMenu(menuOpts, "choose");
+  } else if (S.mode === "mystery"){
+    var m = S.mystery;
+    menuOpts = [
+      { label:"✅ Take the " + m.short, fn:function(){ S.weapon = m; S.ammo = m.mag; S.lastMsg = "New gun in hand: " + m.name + ". "; S.mode = "shop"; S.sel = 0; paint(); } },
+      { label:"↩️ Keep mine", fn:function(){ S.lastMsg = "You stick with your gun. "; S.mode = "shop"; S.sel = 0; paint(); } }
+    ];
+    html = hud() + '<div class="kicker">The mystery crate opens…</div>' +
+      '<div class="card"><div class="ask"><span class="rar' + m.rar + '">' + RARITY[m.rar].n + '</span> <b>' + m.name + '</b><br>DMG ' + m.dmg + ' · MAG ' + m.mag + (m.perk ? '<br>⚡ ' + m.perk + ' — ' + WPERK_TXT[m.perk] : '') + '</div></div>' +
+      '<p class="body center small">Yours now: ' + weaponLine(S.weapon) + '</p>' +
+      focusMenu(menuOpts, "decide");
+  } else if (S.mode === "perkspin"){
+    menuOpts = S.spin.map(function(p){
+      return { label:"⚡ " + p.name + " — " + p.txt + " · 35 🪙", fn:(function(pid){ return function(){ takePerk(pid); }; })(p.id) };
+    });
+    menuOpts.push({ label:"🚶 Walk away", fn:function(){ S.mode = "shop"; S.sel = 0; paint(); } });
+    html = hud() + '<div class="kicker">The perk machine hums</div><h2 class="center">THREE PERKS, ONE CHOICE</h2>' +
+      '<p class="body center">🪙 ' + bank.scrap + ' — a perk is yours for the night at 35. Or walk.</p>' +
+      focusMenu(menuOpts, "take it");
+  } else if (S.mode === "dawn"){
+    menuOpts = [
+      { label:"🌅 Bank it & sleep", fn:function(){ endNight(); } },
+      { label:"🌑 Stay out past dawn", fn:function(){ S.lastMsg = ""; toIntermission(); } }
+    ];
+    html = '<div class="kicker">Wave 10 cleared</div><div class="bigemoji">🌅</div><h2 class="center">DAWN BREAKS</h2>' +
+      '<p class="note">' + DAWN_LINES[records.nights % DAWN_LINES.length] + '</p>' +
+      '<p class="body center">You made the night. +100 🪙 dawn bonus.<br>' + S.kills + ' kills · ' + S.headshots + ' headshots · ' + S.nightScrap + ' scrap earned tonight.</p>' +
+      '<p class="body center">Bank it like a legend — or stay out and let the record run?</p>' +
+      focusMenu(menuOpts, "decide");
+  } else if (S.mode === "over"){
+    var died = S.hp <= 0;
+    menuOpts = [
+      { label:"▶ Another night", fn:function(){ var b = bank, r = records; newRun(); bank = b; records = r; S.mode = "loadoutW"; S.sel = 0; paint(); } },
+      { label:"🏠 Title screen", fn:function(){ var b = bank, r = records; newRun(); bank = b; records = r; S.mode = "title"; S.sel = 0; paint(); } }
+    ];
+    html = '<div class="kicker">' + (died ? "The night takes the block" : "Banked like a legend") + '</div><div class="bigemoji">' + (died ? "💀" : "🌅") + '</div>' +
+      '<h2 class="center">' + (died ? "THE BLOCK FALLS" : "YOU WALKED AWAY ON TOP") + '</h2>' +
+      (died ? '<p class="note">' + OVER_LINES[(S.kills + S.wave) % OVER_LINES.length] + '</p>' : '') +
+      '<p class="body center">Survived to Wave <b>' + S.wave + '</b> · Kills <b>' + S.kills + '</b> · Headshots <b>' + S.headshots + '</b><br>Scrap earned tonight: <b>' + S.nightScrap + '</b> · Bank: <b>' + bank.scrap + '</b> 🪙<br><span class="small">Everything you earned is banked. Death costs nothing here but the run.</span></p>' +
+      focusMenu(menuOpts);
+  } else if (S.mode === "fame"){
+    menuOpts = [ { label:"◀ Back", fn:function(){ S.mode = "title"; S.sel = 0; paint(); } } ];
+    html = '<div class="kicker">Hall of Fame</div><h2 class="center">THE LEGEND OF THE 910</h2>' +
+      '<div class="row"><span>Best wave reached</span><b>' + records.bestWave + '</b></div>' +
+      '<div class="row"><span>Most kills in a night</span><b>' + records.bestKills + '</b></div>' +
+      '<div class="row"><span>Total kills, all time</span><b>' + records.totalKills + '</b></div>' +
+      '<div class="row"><span>Nights survived to dawn</span><b>' + records.nights + '</b></div>' +
+      '<div class="row"><span>Signature weapon</span><b>' + sigWeapon() + '</b></div>' +
+      '<div class="row"><span>Scrap bank</span><b>' + bank.scrap + ' 🪙</b></div>' +
+      singleBtn("◀ Back");
+  }
+  stage.innerHTML = html;
+  var fc = document.getElementById("fcur"), fp = document.getElementById("fprev"), fn2 = document.getElementById("fnext"), sb = document.getElementById("singlebtn"), fl = document.getElementById("flash");
+  if (fc) fc.addEventListener("click", function(){ activateMenu(); });
+  if (fp) fp.addEventListener("click", function(){ moveSel(-1); });
+  if (fn2) fn2.addEventListener("click", function(){ moveSel(1); });
+  if (sb) sb.addEventListener("click", function(){ activateMenu(); });
+  if (fl) fl.addEventListener("click", function(){ resolveHeadshot(); });
+  fitToLens();
+}
+function fitToLens(){
+  try{ requestAnimationFrame(function(){
+    stage.style.transform = "";
+    var need = stage.scrollHeight, avail = window.innerHeight || 600;
+    if (need > avail){ var sc = Math.max(0.45, (avail / need) * 0.99); stage.style.transformOrigin = "top center"; stage.style.transform = "scale(" + sc + ")"; }
+  }); }catch(e){}
+}
+function moveSel(d){
+  if (!menuOpts.length) return;
+  S.sel = (S.sel + d + menuOpts.length) % menuOpts.length;
+  paint();
+}
+function activateMenu(){ var o = menuOpts[S.sel] || menuOpts[0]; if (o && o.fn) o.fn(); }
+
+document.addEventListener("keydown", function(e){
+  if (e.key === "ArrowDown" || e.key === "ArrowRight"){ moveSel(1); e.preventDefault(); }
+  else if (e.key === "ArrowUp" || e.key === "ArrowLeft"){ moveSel(-1); e.preventDefault(); }
+  else if (e.key === "Enter" || e.key === " "){ activateMenu(); e.preventDefault(); }
+});
+var tx = 0, ty = 0;
+document.addEventListener("touchstart", function(e){ tx = e.changedTouches[0].clientX; ty = e.changedTouches[0].clientY; }, { passive:true });
+document.addEventListener("touchend", function(e){
+  var dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty;
+  if (Math.abs(dx) < 24 && Math.abs(dy) < 24) return;
+  if (Math.abs(dy) >= Math.abs(dx)) moveSel(dy < 0 ? 1 : -1);
+  else moveSel(dx > 0 ? 1 : -1);
+}, { passive:true });
+
+paint();
+</script>
+</body>
+</html>

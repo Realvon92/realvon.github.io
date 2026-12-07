@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=600, height=600, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<title>Realvon Movies · A Movie App for Ray-Ban Display</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { background:#000; color:#f2efe6; font-family: Georgia, 'Times New Roman', serif; overflow:hidden; }
+  #stage { width:600px; height:600px; margin:0 auto; position:relative; padding:18px 26px 12px; display:flex; flex-direction:column; }
+  @media (max-width:620px){ #stage{ width:100vw; height:100vh; padding:14px 14px; } }
+  .kicker { color:#e0483e; letter-spacing:3px; font-size:15px; text-transform:uppercase; text-align:center; }
+  h1 { font-size:50px; text-align:center; line-height:1.05; margin:10px 0 4px; color:#fff; }
+  h2 { font-size:28px; line-height:1.15; margin:6px 0 8px; color:#fff; }
+  .sub { text-align:center; color:#bdb49e; font-size:19px; font-style:italic; }
+  .body { font-size:22px; line-height:1.32; color:#efe9da; margin:8px 0; }
+  .body b { color:#e8b33c; }
+  .small { font-size:18px; color:#bdb49e; }
+  .hint { text-align:center; color:#77705f; font-size:15px; margin-top:8px; font-style:italic; }
+  .bigemoji { text-align:center; font-size:58px; margin:4px 0; }
+  .center { text-align:center; }
+  .opts { margin-top:auto; display:flex; flex-direction:column; gap:8px; }
+  .opt { border:2px solid #3d3d3d; border-radius:12px; padding:12px 13px; font-size:22px; color:#ddd6c4; background:#0a0a0a; cursor:pointer; line-height:1.2; text-align:center; }
+  .opt.sel { border-color:#e8b33c; color:#fff; background:#1c1503; }
+  .focus { margin-top:auto; display:flex; flex-direction:column; gap:7px; }
+  .fside { text-align:center; color:#8a8271; font-size:18px; padding:4px 10px; cursor:pointer; line-height:1.2; }
+  .fcur { border:3px solid #e8b33c; background:#1c1503; color:#fff; border-radius:14px; padding:15px 14px; font-size:25px; text-align:center; cursor:pointer; line-height:1.25; }
+  .fpos { text-align:center; color:#77705f; font-size:14px; }
+  video { width:100%; border-radius:12px; border:2px solid #6b5a2a; background:#000; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script>
+"use strict";
+// ================= REALVON MOVIES =================
+// Full movies, played INSIDE this page on the glasses — the way Watchlight
+// works. Every title is a public-domain classic streamed from the Internet
+// Archive: free, legal, no account, no key. Build stamp: MOV-1 · DEC 7.
+
+var MOVIES = [
+ { title:"Night of the Living Dead", year:1968, e:"🧟", mins:96,
+   src:"https://archive.org/download/night_of_the_living_dead_dvd/Night.mp4",
+   blurb:"Romero's original. Seven strangers, one farmhouse, and the night the dead stopped staying dead. The film that invented the modern zombie — public domain since the day it opened." }
+];
+
+var S = { mode:"title", sel:0, movie:0, playerLive:false };
+var menuOpts = [];
+var stage = document.getElementById("stage");
+
+function focusMenu(opts){
+  var n = opts.length, cur = opts[S.sel];
+  var prev = opts[(S.sel - 1 + n) % n], next = opts[(S.sel + 1) % n];
+  return '<div class="focus"><div class="fside" id="fprev">▲ ' + prev.label + '</div>' +
+    '<div class="fcur" id="fcur">' + cur.label + '</div>' +
+    '<div class="fside" id="fnext">▼ ' + next.label + '</div>' +
+    '<div class="fpos">' + (S.sel + 1) + ' of ' + n + ' — swipe to browse, pinch to select</div></div>';
+}
+function singleBtn(label){ return '<div class="opts"><div class="opt sel" id="singlebtn">' + label + '</div></div>'; }
+
+function enterPlayer(){
+  var m = MOVIES[S.movie];
+  S.mode = "player"; S.playerLive = true;
+  stage.innerHTML =
+    '<div class="kicker">Now showing</div><h2 class="center">' + m.e + ' ' + m.title + ' (' + m.year + ')</h2>' +
+    '<video id="vid" controls playsinline preload="auto" src="' + m.src + '"></video>' +
+    '<p class="hint">Pinch the video for play / pause and the timeline. First load can take a few seconds — it streams from the Internet Archive.</p>' +
+    singleBtn("◀ Back to the shelf");
+  var sb = document.getElementById("singlebtn");
+  if (sb) sb.addEventListener("click", function(){ leavePlayer(); });
+  var v = document.getElementById("vid");
+  if (v){ var p = v.play(); if (p && p.catch) p.catch(function(){}); }
+  fitToLens();
+}
+function leavePlayer(){
+  var v = document.getElementById("vid");
+  if (v){ try{ v.pause(); }catch(e){} }
+  S.playerLive = false; S.mode = "title"; S.sel = 0; paint();
+}
+function paint(){
+  if (S.mode === "player") return; // never repaint over a live movie
+  var html = "";
+  if (S.mode === "title"){
+    menuOpts = MOVIES.map(function(m, i){
+      return { label:"▶ " + m.title + " (" + m.year + ")", fn:(function(j){ return function(){ S.movie = j; S.mode = "detail"; S.sel = 0; paint(); }; })(i) };
+    });
+    menuOpts.push({ label:"ℹ️ How this works", fn:function(){ S.mode = "about"; S.sel = 0; paint(); } });
+    html = '<div class="kicker">Realvon Movies</div><h1>🎬 MOVIES</h1>' +
+      '<p class="sub">Full movies, right in the lens.</p>' +
+      '<p class="body center">Classic films that belong to everybody — streamed free from the <b>Internet Archive</b>, played inside this app. No account, no key, no jumping out to another site.</p>' +
+      '<p class="body center small">On the shelf: <b>' + MOVIES.length + '</b> · More classics land once this first screening checks out on your glasses.</p>' +
+      focusMenu(menuOpts);
+  } else if (S.mode === "detail"){
+    var m = MOVIES[S.movie];
+    menuOpts = [
+      { label:"▶ Watch it now", fn:function(){ enterPlayer(); } },
+      { label:"◀ Back to the shelf", fn:function(){ S.mode = "title"; S.sel = 0; paint(); } }
+    ];
+    html = '<div class="kicker">Tonight\'s feature</div><div class="bigemoji">' + m.e + '</div>' +
+      '<h2 class="center">' + m.title + ' (' + m.year + ')</h2>' +
+      '<p class="body center">' + m.blurb + '</p>' +
+      '<p class="body center small">Runtime: ' + m.mins + ' min · Public domain · Streams from archive.org</p>' +
+      focusMenu(menuOpts);
+  } else if (S.mode === "about"){
+    menuOpts = [ { label:"◀ Back", fn:function(){ S.mode = "title"; S.sel = 0; paint(); } } ];
+    html = '<div class="kicker">How this works</div><h2 class="center">WHY THESE MOVIES ARE FREE</h2>' +
+      '<p class="body">These are <b>public-domain classics</b> — films whose copyright lapsed or was never properly filed (Night of the Living Dead famously shipped without a copyright notice in 1968). They belong to everybody now.</p>' +
+      '<p class="body">The Internet Archive keeps them and streams them free. This app plays them <b>inside its own page</b> — that\'s the only way video works on these glasses, same trick Watchlight uses.</p>' +
+      singleBtn("◀ Back");
+  }
+  stage.innerHTML = html;
+  var fc = document.getElementById("fcur"), fp = document.getElementById("fprev"), fn = document.getElementById("fnext"), sb = document.getElementById("singlebtn");
+  if (fc) fc.addEventListener("click", function(){ activateMenu(); });
+  if (fp) fp.addEventListener("click", function(){ moveSel(-1); });
+  if (fn) fn.addEventListener("click", function(){ moveSel(1); });
+  if (sb) sb.addEventListener("click", function(){ activateMenu(); });
+  fitToLens();
+}
+function fitToLens(){
+  try{ requestAnimationFrame(function(){
+    stage.style.transform = "";
+    var need = stage.scrollHeight, avail = window.innerHeight || 600;
+    if (need > avail){ var sc = Math.max(0.45, (avail / need) * 0.99); stage.style.transformOrigin = "top center"; stage.style.transform = "scale(" + sc + ")"; }
+  }); }catch(e){}
+}
+function moveSel(d){
+  if (S.mode === "player" || !menuOpts.length) return;
+  S.sel = (S.sel + d + menuOpts.length) % menuOpts.length;
+  paint();
+}
+function activateMenu(){ var o = menuOpts[S.sel] || menuOpts[0]; if (o && o.fn) o.fn(); }
+
+document.addEventListener("keydown", function(e){
+  if (e.key === "ArrowDown" || e.key === "ArrowRight"){ moveSel(1); e.preventDefault(); }
+  else if (e.key === "ArrowUp" || e.key === "ArrowLeft"){ moveSel(-1); e.preventDefault(); }
+  else if (e.key === "Enter" || e.key === " "){ activateMenu(); e.preventDefault(); }
+});
+var tx = 0, ty = 0;
+document.addEventListener("touchstart", function(e){ tx = e.changedTouches[0].clientX; ty = e.changedTouches[0].clientY; }, { passive:true });
+document.addEventListener("touchend", function(e){
+  var dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty;
+  if (Math.abs(dx) < 24 && Math.abs(dy) < 24) return;
+  if (Math.abs(dy) >= Math.abs(dx)) moveSel(dy < 0 ? 1 : -1);
+  else moveSel(dx > 0 ? 1 : -1);
+}, { passive:true });
+
+paint();
+</script>
+</body>
+</html>

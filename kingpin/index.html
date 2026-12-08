@@ -737,18 +737,21 @@ function hud(){
     '<span>🔥 ' + S.heat + ' ' + heatWord() + '</span><span>📅 Day ' + S.day + '</span><span>' + rankName() + '</span></div>' +
     '<div class="goal">Chapter goal: ' + RANKS[S.rank - 1].goal + ' · Net worth ' + money(netWorth()) + ' · Rep ' + S.rep + (S.onFire ? ' · 🔥 ON FIRE' : '') + '</div>';
 }
+var uiSel = 0;
+function curSel(){ return S ? (S.sel || 0) : uiSel; }
+function setSel(v){ if (S) S.sel = v; else uiSel = v; }
 function menuHTML(){
   if (!menuOpts.length) return "";
-  var sel = S ? (S.sel || 0) : 0;
+  var sel = curSel();
   var prev = menuOpts[sel - 1], cur = menuOpts[sel], next = menuOpts[sel + 1];
   if (!cur) return "";
   return '<div class="focus">' +
-    (prev ? '<div class="fside" data-i="' + (sel - 1) + '">' + prev.label + '</div>' : '<div class="fside">&nbsp;</div>') +
-    '<div class="fcur" data-i="' + sel + '">' + cur.label + '</div>' +
-    (next ? '<div class="fside" data-i="' + (sel + 1) + '">' + next.label + '</div>' : '<div class="fside">&nbsp;</div>') +
-    '<div class="fpos">' + (sel + 1) + ' of ' + menuOpts.length + ' · swipe to choose, tap to pick</div></div>';
+    (prev ? '<div class="fside" id="fprev" data-i="' + (sel - 1) + '">' + prev.label + '</div>' : '<div class="fside">&nbsp;</div>') +
+    '<div class="fcur" id="fcur" data-i="' + sel + '">' + cur.label + '</div>' +
+    (next ? '<div class="fside" id="fnext" data-i="' + (sel + 1) + '">' + next.label + '</div>' : '<div class="fside">&nbsp;</div>') +
+    '<div class="fpos">' + (sel + 1) + ' of ' + menuOpts.length + ' · swipe to choose, pinch to pick</div></div>';
 }
-function setOpts(list){ menuOpts = list; if (S) S.sel = clamp(S.sel || 0, 0, Math.max(0, list.length - 1)); }
+function setOpts(list){ menuOpts = list; setSel(clamp(curSel(), 0, Math.max(0, list.length - 1))); }
 function go(mode){ S.mode = mode; S.sel = 0; paint(); }
 function msg(text, next){ S.msgText = text; S.msgNext = next || "empire"; S.mode = "msg"; S.sel = 0; paint(); }
 
@@ -809,7 +812,7 @@ function paint(){
     opts.push({ label:"❓ How it works", fn:function(){ go("howto"); } });
     opts.push({ label:"🏆 Hall of Fame", fn:function(){ go("hof"); } });
     setOpts(opts);
-    h += '<div class="small center" style="margin-top:10px">Build KP-1 · A campaign saves itself — close it, come back, it\'s still your corner.</div>';
+    h += '<div class="small center" style="margin-top:10px">Build KP-2 · A campaign saves itself — close it, come back, it\'s still your corner.</div>';
   }
   else if (m === "howto"){
     h += '<div class="kicker">How it works</div><h2>The day runs like this</h2>' +
@@ -1113,7 +1116,7 @@ function paint(){
   }
   else if (m === "member"){
     var cm = S.crew.find(function(c){ return c.id === S.memberSel; });
-    if (!cm){ go("crew"); stage.innerHTML = h + menuHTML(); saveGame(); return; }
+    if (!cm){ go("crew"); stage.innerHTML = h + menuHTML(); bindMenu(); fitToLens(); saveGame(); return; }
     h += hud() + personCard(cm, 'Wage ' + money(cm.wage) + '/day · Loyalty ' + cm.loyalty + ' (' + loyaltyWord(cm) + ')' + (cm.spot >= 0 ? ' · Posted at ' + LOCATIONS[cm.spot].name : ' · Not posted anywhere') + (cm.injured > 0 ? ' · Hurt, back in ' + cm.injured + ' days' : ''));
     var mopts2 = [];
     if (cm.role === "runner" || cm.role === "lookout"){
@@ -1176,7 +1179,7 @@ function paint(){
   }
   else if (m === "rival"){
     var r2 = S.rivals.find(function(r){ return r.id === S.rivalSel; });
-    if (!r2){ go("warroom"); stage.innerHTML = h + menuHTML(); saveGame(); return; }
+    if (!r2){ go("warroom"); stage.innerHTML = h + menuHTML(); bindMenu(); fitToLens(); saveGame(); return; }
     h += hud() + personCard({ name:r2.leader, role:r2.gang + " · " + r2.temper, trait:r2.trait },
       'Holds: ' + (r2.spots.length ? r2.spots.map(function(li){ return LOCATIONS[li].short; }).join(", ") : "no spots") + ' · Strength: ' + (r2.id === 99 ? "a name and a loud mouth" : strengthWord(r2)) + ' · Status: ' + r2.status.toUpperCase());
     var ropts3 = [];
@@ -1241,7 +1244,7 @@ function paint(){
   }
   else if (m === "dealer"){
     var dd = S.dealers.find(function(d){ return d.id === S.dealerSel; });
-    if (!dd){ go("host"); stage.innerHTML = h + menuHTML(); saveGame(); return; }
+    if (!dd){ go("host"); stage.innerHTML = h + menuHTML(); bindMenu(); fitToLens(); saveGame(); return; }
     if (!S.hostWork){
       var units = S.rank >= 7 ? pick([100, 250, 500, 1000]) : pick([28, 50, 100, 250]);
       var pm = { fair:0.55, going:0.62, tax:0.68 }[S.wholesale];
@@ -1314,7 +1317,7 @@ function paint(){
   }
   else if (m === "payfront"){
     var o2 = S.owed[S.paySel];
-    if (!o2){ go("book"); stage.innerHTML = h + menuHTML(); saveGame(); return; }
+    if (!o2){ go("book"); stage.innerHTML = h + menuHTML(); bindMenu(); fitToLens(); saveGame(); return; }
     h += hud() + '<div class="book">' + o2.to + ' — you owe ' + money(o2.amt) + ' — due day ' + o2.due + (o2.late ? ' · LATE (already jumped 25% once)' : '') + '<br>Cash: ' + money(S.cash) + '</div>';
     setOpts([
       { label:"💵 Pay in full — " + money(o2.amt), fn:function(){ if (S.cash < o2.amt){ msg("Not enough cash to clear it.", "payfront"); return; } S.cash -= o2.amt; S.owed.splice(S.paySel, 1); S.trust[o2.tier] = clamp((S.trust[o2.tier] || 20) + 5, 0, 100); msg("Paid in full, on the record. Your name gets a little heavier in the right rooms.", "book"); } },
@@ -1324,7 +1327,7 @@ function paint(){
   }
   else if (m === "collect"){
     var cd = S.dealers.find(function(d){ return d.id === S.collectSel; });
-    if (!cd || !cd.owes){ go("book"); stage.innerHTML = h + menuHTML(); saveGame(); return; }
+    if (!cd || !cd.owes){ go("book"); stage.innerHTML = h + menuHTML(); bindMenu(); fitToLens(); saveGame(); return; }
     h += hud() + personCard(cd, 'Dealer · ' + LOCATIONS[cd.territory].short, 'Owes you <b>' + money(cd.owes.amt) + '</b> · due day ' + cd.owes.due + (cd.owes.overdue ? ' · <span class="red">OVERDUE</span>' : '') + ' · Reliability: ' + (cd.known ? cd.reliability : 'unproven'));
     var due = S.day >= cd.owes.due;
     var copts2 = [];
@@ -1386,6 +1389,8 @@ function paint(){
     ]);
   }
   stage.innerHTML = h + menuHTML();
+  bindMenu();
+  fitToLens();
   saveGame();
 }
 
@@ -1414,16 +1419,29 @@ function openMeeting(tier){
   go("meeting");
 }
 
-// ================= INPUT =================
-function selectCurrent(){ if (menuOpts[S.sel]) menuOpts[S.sel].fn(); }
-function cycle(d){ if (!S || !menuOpts.length) return; S.sel = clamp((S.sel || 0) + d, 0, menuOpts.length - 1); paint(); }
-var touchY = null;
-document.addEventListener("touchstart", function(e){ touchY = e.touches[0].clientY; }, { passive:true });
+// ================= INPUT (mirrors Deadzone's proven handlers) =================
+function selectCurrent(){ var o = menuOpts[curSel()] || menuOpts[0]; if (o && o.fn) o.fn(); }
+function cycle(d){ if (!menuOpts.length) return; setSel((curSel() + d + menuOpts.length) % menuOpts.length); paint(); }
+function bindMenu(){
+  var fc = document.getElementById("fcur"), fp = document.getElementById("fprev"), fn2 = document.getElementById("fnext");
+  if (fc && fc.addEventListener) fc.addEventListener("click", function(){ selectCurrent(); });
+  if (fp && fp.addEventListener) fp.addEventListener("click", function(){ cycle(-1); });
+  if (fn2 && fn2.addEventListener) fn2.addEventListener("click", function(){ cycle(1); });
+}
+function fitToLens(){
+  try{ requestAnimationFrame(function(){
+    stage.style.transform = "";
+    var need = stage.scrollHeight, avail = window.innerHeight || 600;
+    if (need > avail){ var sc = Math.max(0.45, (avail / need) * 0.99); stage.style.transformOrigin = "top center"; stage.style.transform = "scale(" + sc + ")"; }
+  }); }catch(e){}
+}
+var tx = 0, ty = 0;
+document.addEventListener("touchstart", function(e){ tx = e.changedTouches[0].clientX; ty = e.changedTouches[0].clientY; }, { passive:true });
 document.addEventListener("touchend", function(e){
-  if (touchY === null) return;
-  var dy = e.changedTouches[0].clientY - touchY; touchY = null;
-  if (Math.abs(dy) > 24) cycle(dy < 0 ? 1 : -1);
-  else selectCurrent();
+  var dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty;
+  if (Math.abs(dx) < 24 && Math.abs(dy) < 24) return; // taps are handled by click, like Deadzone
+  if (Math.abs(dy) >= Math.abs(dx)) cycle(dy < 0 ? 1 : -1);
+  else cycle(dx > 0 ? 1 : -1);
 }, { passive:true });
 document.addEventListener("wheel", function(e){ cycle(e.deltaY > 0 ? 1 : -1); }, { passive:true });
 document.addEventListener("keydown", function(e){
@@ -1432,8 +1450,13 @@ document.addEventListener("keydown", function(e){
   else if (e.key === "Enter" || e.key === " ") selectCurrent();
 });
 document.addEventListener("click", function(e){
-  var t = e.target.closest ? e.target.closest("[data-i]") : null;
-  if (t && S){ var i = parseInt(t.getAttribute("data-i"), 10); if (i === S.sel) selectCurrent(); else { S.sel = i; paint(); } }
+  // A pinch lands as a click wherever the gaze rests — anywhere on the
+  // stage selects the highlighted option (prev/next strips cycle instead).
+  var t = e.target;
+  if (!t || !stage.contains(t)) return;
+  if (t.closest && t.closest("#fprev")){ cycle(-1); return; }
+  if (t.closest && t.closest("#fnext")){ cycle(1); return; }
+  selectCurrent();
 });
 // boot
 stage = document.getElementById("stage");

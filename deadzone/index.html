@@ -74,6 +74,9 @@
 // Hands makes it free) and in the shop (always free). Each gun keeps
 // its own loaded ammo. Starters buffed: loadout rolls are Rare or
 // better, always with a weapon perk.
+// DZ-7 — Von: with both slots full, a pickup must ask WHICH gun it
+// replaces. New swapout screen: replace in-hand / replace holstered /
+// keep both of mine. Works for drops mid-fight and the mystery crate.
 
 function rnd(n){ return Math.floor(Math.random()*n); }
 function pick(a){ return a[rnd(a.length)]; }
@@ -259,7 +262,7 @@ function newRun(){
         queue:[], z:null, kills:0, headshots:0, nightScrap:0, killChain:0, vampCount:0,
         usedSecond:false, modifier:null, lastMod:null, flags:{}, eventsUsed:[], lastMsg:"",
         waveKills:0, waveScrap:0, sparkCarry:0, over:false, dawned:false,
-        dropPending:false, dropGun:null, trapReady:false };
+        dropPending:false, dropGun:null, trapReady:false, pendingGun:null, afterGun:null };
 }
 newRun();
 var menuOpts = [];
@@ -496,11 +499,20 @@ function doSwap(free){
   if (free || hasPerk("hands")){ paint(); return; }
   afterAction();
 }
-// A gun from the crate or a drop: fills the empty holster first; with
-// both slots full it replaces the gun in hand.
+// A gun from the crate or a drop: fills the empty holster first. With
+// both slots full, VON CHOOSES which gun it replaces (swapout screen) —
+// his call, never automatic. Returns true when the choice screen opened.
 function takeGun(g){
-  if (!S.weapon2){ S.weapon2 = g; S.lastMsg = g.name + " — holstered. Two guns now: swap from the fight menu or the shop. "; }
-  else { S.weapon = g; S.ammo = g.mag; S.lastMsg = "New gun in hand: " + g.name + ". The old one stays in the dirt. "; }
+  if (!S.weapon2){ S.weapon2 = g; S.lastMsg = g.name + " — holstered. Two guns now: swap from the fight menu or the shop. "; return false; }
+  S.pendingGun = g; S.mode = "swapout"; S.sel = 0; paint(); return true;
+}
+function resolveSwapout(which){
+  var g = S.pendingGun; S.pendingGun = null;
+  if (which === "hand"){ S.lastMsg = "New gun in hand: " + g.name + ". Your old " + S.weapon.short + " stays in the dirt. "; S.weapon = g; S.ammo = g.mag; }
+  else if (which === "holster"){ S.lastMsg = g.name + " takes the holster — your old " + S.weapon2.short + " stays in the dirt, " + S.weapon.short + " still in hand. "; S.weapon2 = g; }
+  else { S.lastMsg = "You leave the " + g.short + " — your pair stays exactly as it is. "; }
+  if (S.afterGun === "shop"){ S.mode = "shop"; S.sel = 0; paint(); }
+  else nextZombie();
 }
 function doSwing(){
   var z = S.z;
@@ -690,7 +702,7 @@ function paint(){
     html = '<div class="kicker">Bragg Boulevard · The 910</div><h1>DEADZONE:<br>FAYETTEVILLE</h1><div class="bigemoji">🧟‍♂️</div>' +
       '<p class="sub">You are the best shot left in Fayetteville.</p>' +
       '<p class="body center">The horde comes in waves all night — your gun, your barricade, <b>your calls</b>. Survive to dawn at Wave 10, then decide if you stay out past it. No two nights are ever the same.</p>' +
-      '<p class="body center small">🪙 Scrap bank: <b>' + bank.scrap + '</b>' + (records.bestWave ? ' · Best wave: <b>' + records.bestWave + '</b> · Nights survived: <b>' + records.nights + '</b>' : '') + ' · Build <b>DZ-6</b></p>' +
+      '<p class="body center small">🪙 Scrap bank: <b>' + bank.scrap + '</b>' + (records.bestWave ? ' · Best wave: <b>' + records.bestWave + '</b> · Nights survived: <b>' + records.nights + '</b>' : '') + ' · Build <b>DZ-7</b></p>' +
       focusMenu(menuOpts);
   } else if (S.mode === "locker"){
     menuOpts = [];
@@ -766,12 +778,23 @@ function paint(){
   } else if (S.mode === "drop"){
     var dg = S.dropGun;
     menuOpts = [
-      { label:"✅ Take the " + dg.short, fn:function(){ S.dropGun = null; takeGun(dg); nextZombie(); } },
+      { label:"✅ Take the " + dg.short, fn:function(){ S.dropGun = null; S.afterGun = "fight"; if (!takeGun(dg)) nextZombie(); } },
       { label:"↩️ Leave it", fn:function(){ S.dropGun = null; S.lastMsg = "You leave it in the dirt and keep moving. "; nextZombie(); } }
     ];
     html = hud() + '<div class="kicker">It dropped a gun</div>' +
       '<div class="card"><div class="ask"><span class="rar' + dg.rar + '">' + RARITY[dg.rar].n + '</span> <b>' + dg.name + '</b><br>DMG ' + dg.dmg + ' · MAG ' + dg.mag + (dg.perk ? '<br>⚡ ' + dg.perk + ' — ' + WPERK_TXT[dg.perk] : '') + (dg.perk2 ? '<br>⚡ ' + dg.perk2 + ' — ' + WPERK_TXT[dg.perk2] : '') + '</div></div>' +
       '<p class="body center small">In hand: ' + weaponLine(S.weapon) + (S.weapon2 ? '<br>Holstered: ' + weaponLine(S.weapon2) : '<br>Your second slot is empty — taking it fills the holster.') + '<br>The horde is still coming — decide fast.</p>' +
+      focusMenu(menuOpts, "decide");
+  } else if (S.mode === "swapout"){
+    var pg = S.pendingGun;
+    menuOpts = [
+      { label:"🔫 Replace in-hand: " + S.weapon.short, fn:function(){ resolveSwapout("hand"); } },
+      { label:"🎒 Replace holstered: " + S.weapon2.short, fn:function(){ resolveSwapout("holster"); } },
+      { label:"↩️ Keep both of mine", fn:function(){ resolveSwapout("keep"); } }
+    ];
+    html = hud() + '<div class="kicker">Both slots full — your call</div>' +
+      '<div class="card"><div class="ask"><span class="rar' + pg.rar + '">' + RARITY[pg.rar].n + '</span> <b>' + pg.name + '</b><br>DMG ' + pg.dmg + ' · MAG ' + pg.mag + (pg.perk ? '<br>⚡ ' + pg.perk + ' — ' + WPERK_TXT[pg.perk] : '') + (pg.perk2 ? '<br>⚡ ' + pg.perk2 + ' — ' + WPERK_TXT[pg.perk2] : '') + '</div></div>' +
+      '<p class="body center small">In hand: ' + weaponLine(S.weapon) + '<br>Holstered: ' + weaponLine(S.weapon2) + '<br>Which gun does the new one replace?</p>' +
       focusMenu(menuOpts, "decide");
   } else if (S.mode === "headshot"){
     menuOpts = [ { label:"🎯", fn:function(){ resolveHeadshot(); } } ];
@@ -812,7 +835,7 @@ function paint(){
   } else if (S.mode === "mystery"){
     var m = S.mystery;
     menuOpts = [
-      { label:"✅ Take the " + m.short, fn:function(){ takeGun(m); S.mode = "shop"; S.sel = 0; paint(); } },
+      { label:"✅ Take the " + m.short, fn:function(){ S.afterGun = "shop"; if (!takeGun(m)){ S.mode = "shop"; S.sel = 0; paint(); } } },
       { label:"↩️ Keep mine", fn:function(){ S.lastMsg = "You stick with your gun. "; S.mode = "shop"; S.sel = 0; paint(); } }
     ];
     html = hud() + '<div class="kicker">The mystery crate opens…</div>' +

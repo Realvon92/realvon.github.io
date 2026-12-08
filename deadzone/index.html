@@ -68,6 +68,12 @@
 // DZ-5 — Von asked why damage topped out at 9: rarity bonus caps at +4
 // and Legendary fine-tuning was capped at +3 visits. The cap is GONE —
 // the gunsmith fine-tunes forever now; the price climbs 40 per visit.
+// DZ-6 — TWO-GUN CARRY (Von): drops and mystery guns fill an empty
+// holster first, replace the gun in hand only when both slots are full.
+// Swap lives in the fight menu (costs your turn, like a reload; Fast
+// Hands makes it free) and in the shop (always free). Each gun keeps
+// its own loaded ammo. Starters buffed: loadout rolls are Rare or
+// better, always with a weapon perk.
 
 function rnd(n){ return Math.floor(Math.random()*n); }
 function pick(a){ return a[rnd(a.length)]; }
@@ -228,14 +234,14 @@ function saveRecords(){ saveJSON("deadzone_records_v1", records); }
 // (gun included) is right where you left it. Death or banking clears it.
 function saveRun(){
   if (!S || S.over || !S.weapon || S.wave < 1) return;
-  saveJSON("deadzone_run_v1", { weapon:S.weapon, hp:S.hp, bar:S.bar, wave:S.wave, perks:S.perks,
+  saveJSON("deadzone_run_v1", { weapon:S.weapon, weapon2:S.weapon2, hp:S.hp, bar:S.bar, wave:S.wave, perks:S.perks,
     kills:S.kills, headshots:S.headshots, nightScrap:S.nightScrap, usedSecond:S.usedSecond,
     dawned:S.dawned, eventsUsed:S.eventsUsed, lastMod:S.lastMod });
 }
 function clearRunSave(){ try{ localStorage.removeItem("deadzone_run_v1"); }catch(e){} }
 function savedRun(){ var r = loadJSON("deadzone_run_v1", null); return (r && r.weapon) ? r : null; }
 function resumeRun(sr){
-  S.weapon = sr.weapon; S.hp = sr.hp; S.bar = sr.bar; S.wave = Math.max(0, sr.wave - 1);
+  S.weapon = sr.weapon; S.weapon2 = sr.weapon2 || null; S.hp = sr.hp; S.bar = sr.bar; S.wave = Math.max(0, sr.wave - 1);
   S.perks = (sr.perks || []).filter(function(id){ return !!pperk(id); });
   S.kills = sr.kills || 0; S.headshots = sr.headshots || 0; S.nightScrap = sr.nightScrap || 0;
   S.usedSecond = !!sr.usedSecond; S.dawned = !!sr.dawned; S.eventsUsed = sr.eventsUsed || [];
@@ -249,7 +255,7 @@ function loseScrap(n){ bank.scrap = Math.max(0, bank.scrap - n); saveBank(); }
 // ---------- RUN STATE ----------
 var S = null;
 function newRun(){
-  S = { mode:"title", sel:0, hp:100, bar:50, wave:0, weapon:null, ammo:0, perks:[],
+  S = { mode:"title", sel:0, hp:100, bar:50, wave:0, weapon:null, weapon2:null, ammo:0, perks:[],
         queue:[], z:null, kills:0, headshots:0, nightScrap:0, killChain:0, vampCount:0,
         usedSecond:false, modifier:null, lastMod:null, flags:{}, eventsUsed:[], lastMsg:"",
         waveKills:0, waveScrap:0, sparkCarry:0, over:false, dawned:false,
@@ -479,6 +485,23 @@ function doReload(){
   if (hasPerk("hands")){ S.mode = "combat"; paint(); return; }
   afterAction();
 }
+// Two-gun carry: each gun remembers its own loaded ammo. Swapping in a
+// fight costs your turn like a reload does — Fast Hands makes it free.
+function doSwap(free){
+  if (!S.weapon2) return;
+  S.weapon.ammoIn = S.ammo;
+  var t = S.weapon; S.weapon = S.weapon2; S.weapon2 = t;
+  S.ammo = (S.weapon.ammoIn !== undefined) ? S.weapon.ammoIn : S.weapon.mag;
+  S.lastMsg = "Swapped — " + S.weapon.name + " in hand. ";
+  if (free || hasPerk("hands")){ paint(); return; }
+  afterAction();
+}
+// A gun from the crate or a drop: fills the empty holster first; with
+// both slots full it replaces the gun in hand.
+function takeGun(g){
+  if (!S.weapon2){ S.weapon2 = g; S.lastMsg = g.name + " — holstered. Two guns now: swap from the fight menu or the shop. "; }
+  else { S.weapon = g; S.ammo = g.mag; S.lastMsg = "New gun in hand: " + g.name + ". The old one stays in the dirt. "; }
+}
 function doSwing(){
   var z = S.z;
   S.lastMsg = "";
@@ -667,7 +690,7 @@ function paint(){
     html = '<div class="kicker">Bragg Boulevard · The 910</div><h1>DEADZONE:<br>FAYETTEVILLE</h1><div class="bigemoji">🧟‍♂️</div>' +
       '<p class="sub">You are the best shot left in Fayetteville.</p>' +
       '<p class="body center">The horde comes in waves all night — your gun, your barricade, <b>your calls</b>. Survive to dawn at Wave 10, then decide if you stay out past it. No two nights are ever the same.</p>' +
-      '<p class="body center small">🪙 Scrap bank: <b>' + bank.scrap + '</b>' + (records.bestWave ? ' · Best wave: <b>' + records.bestWave + '</b> · Nights survived: <b>' + records.nights + '</b>' : '') + ' · Build <b>DZ-5</b></p>' +
+      '<p class="body center small">🪙 Scrap bank: <b>' + bank.scrap + '</b>' + (records.bestWave ? ' · Best wave: <b>' + records.bestWave + '</b> · Nights survived: <b>' + records.nights + '</b>' : '') + ' · Build <b>DZ-6</b></p>' +
       focusMenu(menuOpts);
   } else if (S.mode === "locker"){
     menuOpts = [];
@@ -689,12 +712,12 @@ function paint(){
     menuOpts = bank.bases.map(function(id){
       var b = null; BASES.forEach(function(x){ if (x.id === id) b = x; });
       return { label:"🔫 " + b.name + " — DMG " + b.dmg + " · MAG " + b.mag, fn:(function(bid){ return function(){
-        S.weapon = rollWeapon(bid, pick([0,1,1,2,2,3])); S.ammo = S.weapon.mag;
+        S.weapon = rollWeapon(bid, pick([2,2,3,3,4])); S.weapon2 = null; S.ammo = S.weapon.mag;
         S.mode = "loadoutP"; S.sel = 0; paint();
       }; })(id) };
     });
     html = '<div class="kicker">Loadout</div><h2 class="center">Pick your gun</h2>' +
-      '<p class="body center">Every night starts with a fresh roll of your gun — rarity, damage, sometimes a perk of its own.</p>' +
+      '<p class="body center">Every night starts with a strong roll — <b>Rare or better</b>, always packing a perk of its own. Find a second gun out there and you carry both.</p>' +
       focusMenu(menuOpts, "take it");
   } else if (S.mode === "loadoutP"){
     menuOpts = bank.perks.filter(function(id){ return !!pperk(id); }).map(function(id){
@@ -724,6 +747,7 @@ function paint(){
       { label:"🔄 Reload", fn:function(){ doReload(); } },
       { label:"🪓 Swing", fn:function(){ doSwing(); } }
     ];
+    if (S.weapon2) menuOpts.push({ label:"🔁 Swap gun — " + S.weapon2.short, fn:function(){ doSwap(false); } });
     var zname = (z.mod ? z.mod.name + " " : "") + z.type.name;
     var znotes = [];
     if (z.plink > 0) znotes.push("🛡️ plated — first shot pings off");
@@ -737,16 +761,17 @@ function paint(){
       '</div>' +
       (S.lastMsg ? '<p class="body">' + S.lastMsg + '</p>' : '<p class="body">It\'s coming. Your move.</p>') +
       '<p class="body center small">🔫 ' + weaponLine(S.weapon) + '</p>' +
+      (S.weapon2 ? '<p class="body center small">🎒 Holstered: ' + weaponLine(S.weapon2) + '</p>' : '') +
       focusMenu(menuOpts, "act");
   } else if (S.mode === "drop"){
     var dg = S.dropGun;
     menuOpts = [
-      { label:"✅ Take the " + dg.short, fn:function(){ S.weapon = dg; S.ammo = dg.mag; S.dropGun = null; S.lastMsg = "Picked up mid-fight: " + dg.name + " — yours until the night ends. "; nextZombie(); } },
+      { label:"✅ Take the " + dg.short, fn:function(){ S.dropGun = null; takeGun(dg); nextZombie(); } },
       { label:"↩️ Leave it", fn:function(){ S.dropGun = null; S.lastMsg = "You leave it in the dirt and keep moving. "; nextZombie(); } }
     ];
     html = hud() + '<div class="kicker">It dropped a gun</div>' +
       '<div class="card"><div class="ask"><span class="rar' + dg.rar + '">' + RARITY[dg.rar].n + '</span> <b>' + dg.name + '</b><br>DMG ' + dg.dmg + ' · MAG ' + dg.mag + (dg.perk ? '<br>⚡ ' + dg.perk + ' — ' + WPERK_TXT[dg.perk] : '') + (dg.perk2 ? '<br>⚡ ' + dg.perk2 + ' — ' + WPERK_TXT[dg.perk2] : '') + '</div></div>' +
-      '<p class="body center small">Yours now: ' + weaponLine(S.weapon) + '<br>The horde is still coming — decide fast.</p>' +
+      '<p class="body center small">In hand: ' + weaponLine(S.weapon) + (S.weapon2 ? '<br>Holstered: ' + weaponLine(S.weapon2) : '<br>Your second slot is empty — taking it fills the holster.') + '<br>The horde is still coming — decide fast.</p>' +
       focusMenu(menuOpts, "decide");
   } else if (S.mode === "headshot"){
     menuOpts = [ { label:"🎯", fn:function(){ resolveHeadshot(); } } ];
@@ -774,24 +799,25 @@ function paint(){
       { label:"📦 Ammo crate (refill mag) — 15 🪙", fn:function(){ shopAmmo(); } },
       { label:"❤️ Heal 30 HP — 30 🪙", fn:function(){ shopHeal(); } },
       { label:"❓ Mystery weapon — 40 🪙", fn:function(){ shopMystery(); } },
-      { label:"🔧 Gunsmith — upgrade my gun — " + gunsmithCost() + " 🪙", fn:function(){ shopGunsmith(); } },
+      { label:"🔧 Gunsmith — upgrade gun in hand — " + gunsmithCost() + " 🪙", fn:function(){ shopGunsmith(); } },
+      ...(S.weapon2 ? [{ label:"🔁 Swap gun (free) — " + S.weapon2.short, fn:function(){ doSwap(true); } }] : []),
       { label:"🎰 Perk machine — 35 🪙", fn:function(){ shopPerkSpin(); } },
       { label:"▶ Next wave", fn:function(){ S.lastMsg = ""; startWave(); } },
       { label:"🌅 Call it a night", fn:function(){ endNight(); } }
     ];
     html = hud() + '<div class="kicker">Intermission</div><h2 class="center">THE WALL HOLDS — FOR NOW</h2>' +
-      '<p class="body center">🪙 <b>' + bank.scrap + '</b> scrap · ❤️ ' + S.hp + ' · 🧱 ' + S.bar + '<br><span class="small">' + weaponLine(S.weapon) + ' · Ammo ' + S.ammo + '/' + S.weapon.mag + '</span></p>' +
+      '<p class="body center">🪙 <b>' + bank.scrap + '</b> scrap · ❤️ ' + S.hp + ' · 🧱 ' + S.bar + '<br><span class="small">' + weaponLine(S.weapon) + ' · Ammo ' + S.ammo + '/' + S.weapon.mag + '</span>' + (S.weapon2 ? '<br><span class="small">🎒 Holstered: ' + weaponLine(S.weapon2) + '</span>' : '') + '</p>' +
       (S.lastMsg ? '<p class="note">' + S.lastMsg + '</p>' : '<p class="body center small">Spend it, save it, or walk back out there. One more wave is always your call.</p>') +
       focusMenu(menuOpts, "choose");
   } else if (S.mode === "mystery"){
     var m = S.mystery;
     menuOpts = [
-      { label:"✅ Take the " + m.short, fn:function(){ S.weapon = m; S.ammo = m.mag; S.lastMsg = "New gun in hand: " + m.name + ". "; S.mode = "shop"; S.sel = 0; paint(); } },
+      { label:"✅ Take the " + m.short, fn:function(){ takeGun(m); S.mode = "shop"; S.sel = 0; paint(); } },
       { label:"↩️ Keep mine", fn:function(){ S.lastMsg = "You stick with your gun. "; S.mode = "shop"; S.sel = 0; paint(); } }
     ];
     html = hud() + '<div class="kicker">The mystery crate opens…</div>' +
       '<div class="card"><div class="ask"><span class="rar' + m.rar + '">' + RARITY[m.rar].n + '</span> <b>' + m.name + '</b><br>DMG ' + m.dmg + ' · MAG ' + m.mag + (m.perk ? '<br>⚡ ' + m.perk + ' — ' + WPERK_TXT[m.perk] : '') + (m.perk2 ? '<br>⚡ ' + m.perk2 + ' — ' + WPERK_TXT[m.perk2] : '') + '</div></div>' +
-      '<p class="body center small">Yours now: ' + weaponLine(S.weapon) + '</p>' +
+      '<p class="body center small">In hand: ' + weaponLine(S.weapon) + (S.weapon2 ? '<br>Holstered: ' + weaponLine(S.weapon2) : '<br>Your second slot is empty — taking it fills the holster.') + '</p>' +
       focusMenu(menuOpts, "decide");
   } else if (S.mode === "perkspin"){
     menuOpts = S.spin.map(function(p){

@@ -1,0 +1,1444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=600, height=600, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<title>Kingpin: 910 — A Game for Ray-Ban Display</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { background:#000; color:#f2efe6; font-family: Georgia, 'Times New Roman', serif; overflow:hidden; }
+  #stage { width:600px; height:600px; margin:0 auto; position:relative; padding:18px 26px 12px; display:flex; flex-direction:column; }
+  @media (max-width:620px){ #stage{ width:100vw; height:100vh; padding:14px 14px; } }
+  .kicker { color:#e0a83e; letter-spacing:3px; font-size:15px; text-transform:uppercase; text-align:center; }
+  .kickred { color:#e0483e; letter-spacing:3px; font-size:15px; text-transform:uppercase; text-align:center; }
+  h1 { font-size:52px; text-align:center; line-height:1.05; margin:10px 0 4px; color:#fff; }
+  h2 { font-size:29px; line-height:1.15; margin:6px 0 8px; }
+  .center { text-align:center; }
+  .sub { text-align:center; color:#bdb49e; font-size:19px; font-style:italic; }
+  .body { font-size:21px; line-height:1.32; margin:7px 0; }
+  .small { font-size:16px; color:#bdb49e; }
+  .gold { color:#e0a83e; }
+  .red { color:#e0483e; }
+  .green { color:#7fc96b; }
+  .hud { display:flex; justify-content:space-between; font-size:16px; color:#bdb49e; border-bottom:1px solid #333; padding-bottom:6px; margin-bottom:8px; }
+  .hud b { color:#fff; }
+  .goal { text-align:center; font-size:15px; color:#e0a83e; margin-bottom:6px; }
+  .focus { margin-top:auto; }
+  .fside { text-align:center; color:#8a8271; font-size:17px; padding:3px 8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .fcur { text-align:center; background:#1d1a12; border:2px solid #e0a83e; color:#fff; font-size:24px; font-weight:bold; padding:12px 10px; border-radius:10px; margin:4px 0; }
+  .fpos { text-align:center; color:#8a8271; font-size:13px; margin-top:5px; }
+  .opts { margin-top:auto; }
+  .opt { border:1px solid #444; border-radius:10px; padding:13px; font-size:22px; text-align:center; }
+  .opt.sel { border-color:#e0a83e; background:#1d1a12; font-weight:bold; }
+  .card { background:#12100c; border:1px solid #3a352a; border-radius:12px; padding:14px 16px; margin:8px 0; }
+  .ask { font-size:22px; line-height:1.35; }
+  .note { background:#171410; border-left:3px solid #e0a83e; padding:8px 12px; font-size:18px; line-height:1.3; margin:8px 0; color:#e8e2d2; }
+  .badnote { background:#1a0f0e; border-left:3px solid #e0483e; padding:8px 12px; font-size:18px; line-height:1.3; margin:8px 0; color:#e8e2d2; }
+  .row { display:flex; justify-content:space-between; font-size:19px; padding:5px 2px; border-bottom:1px solid #262219; }
+  .bigemoji { font-size:56px; text-align:center; margin:6px 0; }
+  .hint { text-align:center; color:#8a8271; font-size:16px; font-style:italic; margin:6px 0; }
+  .meter { height:12px; background:#262219; border-radius:6px; overflow:hidden; margin:4px 0 8px; }
+  .meterfill { height:100%; background:linear-gradient(90deg,#e0a83e,#e0483e); }
+  .person { display:flex; gap:14px; align-items:center; background:#12100c; border:1px solid #3a352a; border-radius:12px; padding:12px 14px; margin:8px 0; }
+  .person .pinfo { flex:1; }
+  .person .pname { font-size:25px; font-weight:bold; color:#fff; }
+  .person .prole { font-size:16px; color:#e0a83e; text-transform:uppercase; letter-spacing:1px; }
+  .person .ptrait { font-size:17px; color:#bdb49e; font-style:italic; line-height:1.25; }
+  .book { background:#161410; border:1px solid #3a352a; border-left:5px solid #e0a83e; border-radius:6px; padding:12px 16px; margin:8px 0; font-size:20px; line-height:1.45; }
+  .struck { text-decoration: line-through; color:#8a8271; }
+  .flash { border:3px solid #e0a83e; border-radius:14px; padding:22px 14px; text-align:center; margin-top:60px; background:#171307; }
+  .up { color:#7fc96b; } .down { color:#e0483e; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script>
+// KINGPIN: 910 — a kingpin empire sim for the Ray-Ban Display.
+// Built to Von's spec: real product, real amounts, customers come to
+// YOU, distributors, territory, crew, guns, war, raids, bribes — and a
+// climb from lil street thug to the plug himself. People are character
+// cards with vector portraits. Never pixel people.
+
+// ================= UTILITIES =================
+function ri(a, b){ return a + Math.floor(Math.random() * (b - a + 1)); }
+function rf(a, b){ return a + Math.random() * (b - a); }
+function pick(arr){ return arr[Math.floor(Math.random() * arr.length)]; }
+function clamp(v, a, b){ return Math.max(a, Math.min(b, v)); }
+function money(n){ return "$" + Math.round(n).toLocaleString("en-US"); }
+function loadJSON(k, d){ try{ var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } }
+function saveJSON(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+function hashStr(s){ var h = 0; for (var i = 0; i < s.length; i++){ h = (h * 31 + s.charCodeAt(i)) | 0; } return Math.abs(h); }
+
+// ================= DATA: PRODUCTS =================
+// base = street base $/unit. tiers = buy/sell amounts (units), real-world sizes.
+var PRODUCTS = [
+ { id:"weed",   name:"Weed",   unit:"g",     base:10,  v:0.30, tiers:[3.5,7,28,112,448],  tn:["3.5g","7g","oz (28g)","QP (112g)","lb (448g)"] },
+ { id:"percs",  name:"Percs",  unit:"pills", base:15,  v:0.40, tiers:[10,30,100,500],    tn:["10ct","30ct","100ct","500ct"] },
+ { id:"crack",  name:"Crack",  unit:"g",     base:20,  v:0.45, tiers:[1,3.5,28],         tn:["1g","8-ball (3.5g)","oz (28g)"] },
+ { id:"meth",   name:"Meth",   unit:"g",     base:50,  v:0.50, tiers:[1,3.5,28],         tn:["1g","8-ball (3.5g)","oz (28g)"] },
+ { id:"coke",   name:"Coke",   unit:"g",     base:80,  v:0.55, tiers:[1,3.5,28,250,1000],tn:["1g","8-ball (3.5g)","oz (28g)","quarter key (250g)","kilo (1000g)"] },
+ { id:"heroin", name:"Heroin", unit:"g",     base:120, v:0.65, tiers:[1,5,28],           tn:["1g","5g","oz (28g)"], hard:true }
+];
+function prod(id){ for (var i = 0; i < PRODUCTS.length; i++) if (PRODUCTS[i].id === id) return PRODUCTS[i]; return PRODUCTS[0]; }
+function bulkMult(units){ if (units >= 1000) return 0.50; if (units >= 454) return 0.58; if (units >= 100) return 0.65; if (units >= 28) return 0.78; if (units >= 10) return 0.90; return 1.00; }
+
+// ================= DATA: LOCATIONS =================
+// flow = buyers/day range at a held spot. risk 0-3. hot/cold = price mults.
+var LOCATIONS = [
+ { name:"Murchison Rd", short:"Murchison", flow:[6,10],  risk:1, buyout:0,     hot:["crack","weed"],  cold:["percs","heroin"], flavor:"The Murk. Where everybody starts and most don't leave." },
+ { name:"Hay Street",   short:"Hay St",    flow:[12,18], risk:2, buyout:9000,  hot:["coke","percs"],  cold:["weed","meth"],    flavor:"Downtown money walks past the Market House like it don't smell nothing." },
+ { name:"Bragg Blvd",   short:"Bragg",     flow:[10,16], risk:2, buyout:6000,  hot:["coke","percs"],  cold:["heroin","meth"],  flavor:"Soldiers, strip clubs, and payday Fridays." },
+ { name:"Ramsey St",    short:"Ramsey",    flow:[9,14],  risk:1, buyout:8000,  hot:["coke","heroin"], cold:["weed","crack"],   flavor:"North side. Quiet streets, loud money." },
+ { name:"Raeford Rd",   short:"Raeford",   flow:[8,13],  risk:1, buyout:5000,  hot:["percs","weed"],  cold:["crack","meth"],   flavor:"Suburban sprawl, soccer-mom discreet." },
+ { name:"Yadkin Rd",    short:"Yadkin",    flow:[7,12],  risk:2, buyout:5500,  hot:["coke","heroin"], cold:["crack","meth"],   flavor:"Gate traffic. In and out, nobody stays." },
+ { name:"Cross Creek",  short:"Cross Creek", flow:[8,12], risk:3, buyout:7500, hot:["weed","percs"],  cold:["coke","crack"],   flavor:"Mall traffic off Skibo. Everybody's cousin works security." },
+ { name:"Outskirts",    short:"Outskirts", flow:[5,9],   risk:0, buyout:4000,  hot:["heroin","percs"],cold:["weed","meth"],    flavor:"Spring Lake / Hope Mills. County boys take their time showing up." }
+];
+function locMult(li, pid){ var L = LOCATIONS[li]; if (L.hot.indexOf(pid) >= 0) return 1.25; if (L.cold.indexOf(pid) >= 0) return 0.80; return 1.00; }
+
+// ================= DATA: RANKS =================
+var RANKS = [
+ { name:"Lil Thug",          goal:"Clear the $2,500 you owe Big Unc",        crewCap:1, spotCap:1 },
+ { name:"Corner Hustler",    goal:"Net worth $5,000",                        crewCap:2, spotCap:1 },
+ { name:"Block Captain",     goal:"Hold 2 spots · Net worth $15,000",        crewCap:4, spotCap:2 },
+ { name:"Shot Caller",       goal:"Hold 3 spots · Net worth $40,000",        crewCap:6, spotCap:3 },
+ { name:"Kingpin",           goal:"Hold 4 spots · Net worth $100,000",       crewCap:8, spotCap:4 },
+ { name:"The Plug",          goal:"3+ dealers buying from YOU · Net worth $250,000", crewCap:10, spotCap:5 },
+ { name:"The Source of the 910", goal:"Hold 5 days: 5+ dealers · Net worth $500,000", crewCap:12, spotCap:6 }
+];
+
+// ================= DATA: GUNS =================
+var GUNS = [
+ { name:"No iron",            cost:0,     wp:0,  seiz:0,    fine:0 },
+ { name:"Pistols (.38 + 9mm)",cost:800,   wp:10, seiz:0.05, fine:0 },
+ { name:"Shotguns + a Draco", cost:2500,  wp:25, seiz:0.10, fine:1000 },
+ { name:"Rifles (AR-15)",     cost:6000,  wp:45, seiz:0.15, fine:2500 },
+ { name:"Full-Auto",          cost:14000, wp:75, seiz:0.20, fine:5000 }
+];
+
+// ================= DATA: SUPPLIERS =================
+var SUPPLIERS = [
+ { tier:1, title:"Street Connect", mult:1.00, min:200,   frontCap:0,     frontDays:0, unlockRank:1 },
+ { tier:2, title:"Big Unc — Neighborhood Plug", mult:0.80, min:500, frontCap:3000,  frontDays:5,  unlockRank:1 },
+ { tier:3, title:"City Distributor", mult:0.65, min:2500, frontCap:15000, frontDays:7,  unlockRank:4 },
+ { tier:4, title:"The Source", mult:0.52, min:25000, frontCap:50000, frontDays:10, unlockRank:5 }
+];
+
+// ================= DATA: NAMES & LINES =================
+var FIRST = ["Dre","Quan","Trey","Marquis","Lil Ron","June","Skeet","Boo","Tank","Rico","Zee","Pookie","Manny","Fresh","Tone","Buck","Slim","Gee","Red","K-Dog","Walt","Peanut","Smoke","Ant","Chuck","E","Fathead","Lou","Mitch","Country","Preach","Bishop","Nut","Von-Too"];
+var TAGS = ["from Murchison","the Murk Saint","Two-Phones","All-Day","the Accountant","No-Sleep","Bible Belt","Skibo","the Landlord","Money Mike","Patience","the Barber","Overtime","Section 8","the Nephew","Big Head","the Plug's Plug","Quiet Money"];
+var GANGS = ["Skibo Kings","Murk Side Mob","Bragg Blvd Burners","Cross Creek Cartel","Ramsey Rd Runners","910 Savages","Hay St Hustlers","Yadkin Youngins"];
+var TRAITS = ["Never blinks. Never hurries.","Talks quiet, counts loud.","Loyal to whoever fed him last.","Got a cousin everywhere in this city.","Smiles like he knows the ending.","Runs his mouth, runs his route better.","Old head energy in a young body.","Keeps a notebook. Nobody's seen inside it.","Prays before business. Business is business.","Would sell water to a fish — respectfully."];
+var BUYER_LINES = ["You the man today or what?","Same as last time, don't short me.","My cousin said you good people.","Quick, quick — I got my grandma in the car.","Payday, baby. Don't judge me.","You got the good good or the regular good?","This for a party. A big party.","Don't tell my wife. Or my pastor. Same person, long story.","Everybody said go to Von. Everybody.","I been around the block twice looking for you."];
+var COP_LINES = ["Patrol's been circling the Murk since Tuesday.","County boys got a new dog. He's employed and motivated.","Somebody's talking. Nobody knows who. Everybody's guessing.","Helicopter's up. Could be traffic. Could be you.","That charger been parked on Yadkin three days now.","Task force money came in. Overtime for everybody.","Quiet week. Too quiet — the kind of quiet with paperwork.","Your name came up at the barbershop. And not about hair."];
+var NAME_LINES = { 20:"A youngin' at the gas station knew your name before you said it.", 40:"Heard it at the barbershop: 'Von moving different now.'", 60:"Strangers quote you now. 'That's how Von does it,' they say.", 80:"Your name rings in rooms you ain't never been in. That's power and that's danger." };
+var HEADLINES = ["MURCHISON TO RAMSEY: THE RISE OF THE 910'S OWN","LOCAL MAN BUILDS EMPIRE, CITY ASKS HOW (HE DECLINES TO COMMENT)","THE PLUG IS PLUGGED IN: FAYETTEVILLE'S SUPPLY HAS A NEW LAST NAME","FROM ONE CORNER TO EVERY CORNER","HE OWED BIG UNC. THE CITY OWES HIM NOW.","TASK FORCE CONFIRMS: 'WE KNEW. WE JUST COULDN'T.'","BLOCK BY BLOCK: A FAYETTEVILLE STORY","THE NAME THEY SAY RIGHT: A 910 LEGEND"];
+var UNC_NAMES = ["Unc Ray","Unc Pete","Unc Junior","Unc Slick","Unc Bo"];
+
+// ================= PORTRAITS (vector, never pixels) =================
+function portrait(name, role){
+  var h = hashStr(name);
+  var hue = h % 360, hue2 = (hue + 40) % 360;
+  var skin = ["#8d5524","#a0662c","#6f4518","#96613a","#7a4b21"][h % 5];
+  var hair = h % 3; // 0 fade, 1 waves/cap, 2 dreads
+  var hairPath = "";
+  if (hair === 0) hairPath = '<path d="M32 30 a16 13 0 0 1 32 0 l0 -3 a16 11 0 0 0 -32 0 z" fill="#14100c"/>';
+  else if (hair === 1) hairPath = '<path d="M30 32 a18 14 0 0 1 36 0 l0 -6 a18 12 0 0 0 -36 0 z" fill="#1d1a26"/><rect x="29" y="30" width="38" height="3.5" rx="1.7" fill="#0e0c14"/>';
+  else hairPath = '<path d="M31 34 a17 15 0 0 1 34 0 l-2 14 -4 0 1 -12 -3 12 -4 0 0 -13 -2 13 -4 0 -1 -12 -3 12 -4 0 z" fill="#14100c"/>';
+  var chain = (h % 4 === 0) ? '<path d="M40 62 q8 7 16 0" stroke="#e0a83e" stroke-width="2" fill="none"/>' : '';
+  var label = role ? '<div style="font-size:9px;letter-spacing:1px;fill:#e0a83e;font-family:Georgia;">' + role.toUpperCase() + '</div>' : '';
+  return '<svg width="86" height="86" viewBox="0 0 96 96" xmlns="http://www.w3.org/2000/svg">' +
+    '<defs><linearGradient id="g' + h + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(' + hue + ',45%,26%)"/><stop offset="1" stop-color="hsl(' + hue2 + ',50%,14%)"/></linearGradient></defs>' +
+    '<rect width="96" height="96" rx="14" fill="url(#g' + h + ')"/>' +
+    '<path d="M20 96 q4 -26 28 -26 q24 0 28 26 z" fill="hsl(' + hue2 + ',35%,20%)"/>' +
+    '<circle cx="48" cy="42" r="17" fill="' + skin + '"/>' + hairPath + chain +
+    '<text x="48" y="90" text-anchor="middle" font-size="8.5" fill="#bdb49e" font-family="Georgia">' + name.split(" ")[0].slice(0,10) + '</text></svg>';
+}
+function personCard(p, sub){
+  return '<div class="person">' + portrait(p.name, p.role || "") +
+    '<div class="pinfo"><div class="pname">' + p.name + '</div>' +
+    (p.role ? '<div class="prole">' + p.role + '</div>' : '') +
+    '<div class="ptrait">' + (p.trait || "") + '</div>' +
+    (sub ? '<div class="small">' + sub + '</div>' : '') + '</div></div>';
+}
+
+// ================= STATE =================
+var HOF = loadJSON("kingpin_hof_v1", { campaigns:0, bestRank:0, mostCash:0, fastestDebt:null, spotsEver:0, wins:0 });
+function saveHOF(){ saveJSON("kingpin_hof_v1", HOF); }
+var S = null;
+var menuOpts = [];
+var stage = null;
+
+function emptyStash(){ var o = {}; PRODUCTS.forEach(function(p){ o[p.id] = 0; }); return o; }
+function startingStash(){ var o = emptyStash(); o.weed = 20; o.percs = 10; return o; }
+function stashUnits(){ var n = 0; for (var k in S.stash) n += S.stash[k]; return n; }
+function stashValue(){ var n = 0; for (var k in S.stash) n += S.stash[k] * prod(k).base; return n; }
+function capacity(){ var c = 100; if (S.assets.duffle) c = 200; if (S.assets.trunk) c = 400; if (S.assets.armored) c = 800; if (S.assets.stashHouse) c += 300; if (S.assets.truck) c += 600; return c; }
+function heldSpots(){ return S.spots.filter(function(sp){ return sp.owner === "you"; }); }
+function totalDebt(){ var d = S.debt; S.owed.forEach(function(o){ d += o.amt; }); return d; }
+function receivables(){ var n = 0; S.dealers.forEach(function(d){ if (d.owes) n += d.owes.amt; }); return n; }
+function netWorth(){
+  var nw = S.cash + 0.7 * stashValue() + 0.5 * GUNS[S.guns].cost + 0.5 * receivables() - totalDebt();
+  heldSpots().forEach(function(sp){ nw += LOCATIONS[sp.loc].buyout || 2500; });
+  return Math.round(nw);
+}
+function warPower(){ return GUNS[S.guns].wp + 10 * crewByRole("muscle").length + Math.floor(S.rep / 5); }
+function crewByRole(role){ return S.crew.filter(function(c){ return c.role === role && c.injured <= 0; }); }
+function heatWord(){ if (S.heat < 25) return "Cold"; if (S.heat < 50) return "Warm"; if (S.heat < 75) return "Hot"; return "BLAZING"; }
+function rankName(){ return RANKS[S.rank - 1].name; }
+
+var usedNames = {};
+function genName(){
+  for (var t = 0; t < 30; t++){
+    var n = pick(FIRST) + " " + pick(TAGS);
+    if (!usedNames[n]){ usedNames[n] = 1; return n; }
+  }
+  return pick(FIRST) + " " + ri(2, 99);
+}
+
+function newCampaign(){
+  usedNames = {};
+  var uncName = pick(UNC_NAMES); usedNames[uncName] = 1;
+  S = {
+    mode:"title", sel:0, day:1, rank:1, cash:500, debt:2500, owed:[], // owed: {to, amt, due, tier}
+    stash:startingStash(), heat:10, rep:30, loc:0, activeSpot:0,
+    spots:LOCATIONS.map(function(L, i){ return { loc:i, owner:"open", posture:"street", fortified:false, moveDays:0, moveRunner:false, lastTake:0, flowMult:1 }; }),
+    crew:[], guns:0, rivals:[], dealers:[], prices:[], cityNote:"",
+    assets:{}, payrollCop:false, copName:"", tipoffDays:0, lawyerUsed:false,
+    trust:{ 2:20, 3:30, 4:20 }, metToday:{}, majorUsed:0, traveled:false, travelAgain:false,
+    buyers:[], buyerIdx:0, serveStreak:0, onFire:false, profitStreak:0, lastNW:-3500,
+    hostToday:[], pendingRaid:null, pendingEvent:null, report:[], eventSeen:{},
+    uncName:uncName, uncPaid:false, daysAtTop:0, raidsSuffered:0, over:false, won:false,
+    endCause:"", wholesale:"fair", streakServe:0, stats:{ earned:0, spotsEver:1, peakNW:0 },
+    rumor:"", nameFlags:{}, exclusiveList:[], retaliation:false, warTarget:null,
+    moveSpot:-1, frontCutoff:false, copOffered:false, preacherActive:false, firstSendoff:false
+  };
+  S.spots[0].owner = "you";
+  // rivals: A Hay St + Cross Creek · B Bragg + Yadkin · C Raeford
+  var defs = [ { spots:[1,6], str:55 }, { spots:[2,5], str:45 }, { spots:[4], str:35 } ];
+  var gangPool = GANGS.slice();
+  defs.forEach(function(d, i){
+    var gi = ri(0, gangPool.length - 1); var gang = gangPool.splice(gi, 1)[0];
+    var leader = genName();
+    S.rivals.push({ id:i, gang:gang, leader:leader, trait:pick(TRAITS), strength:d.str + ri(-6, 6),
+      temper:pick(["Calculator","Hothead","Ghost"]), status:"cold", spots:d.spots.slice(), raidReadyDay:0 });
+    d.spots.forEach(function(li){ S.spots[li].owner = "rival" + i; });
+  });
+  genPrices();
+  HOF.campaigns++; saveHOF();
+  saveGame();
+}
+function saveGame(){
+  if (!S) return;
+  if (S.over){ try{ localStorage.removeItem("kingpin_campaign_v1"); }catch(e){} return; }
+  saveJSON("kingpin_campaign_v1", S);
+}
+function loadGame(){
+  var s = loadJSON("kingpin_campaign_v1", null);
+  if (s && !s.over){ S = s; usedNames = {}; return true; }
+  return false;
+}
+
+// ================= PRICES =================
+function genPrices(){
+  S.prices = LOCATIONS.map(function(L, li){
+    var row = {};
+    PRODUCTS.forEach(function(p){
+      var price = p.base * rf(1 - p.v, 1 + p.v) * locMult(li, p.id);
+      var roll = Math.random();
+      if (roll < 0.035) price *= rf(2.0, 3.0);
+      else if (roll < 0.07) price *= rf(0.30, 0.50);
+      if (S.marketEvent && S.marketEvent.prod === p.id) price *= S.marketEvent.mult;
+      if (li === 2 && (S.day % 15 === 0 || S.day % 15 === 1) && (p.id === "coke" || p.id === "percs")) price *= 1.3; // Bragg payday
+      row[p.id] = Math.round(clamp(price, p.base * 0.25, p.base * 3.5) * 100) / 100;
+    });
+    return row;
+  });
+  // anti-frustration guarantees: good buys and sells exist somewhere, and at your spot
+  var flat = [];
+  S.prices.forEach(function(row, li){ PRODUCTS.forEach(function(p){ flat.push({ li:li, p:p, price:row[p.id] }); }); });
+  var buys = flat.filter(function(x){ return x.price <= 0.75 * x.p.base; });
+  var sells = flat.filter(function(x){ return x.price >= 1.30 * x.p.base; });
+  if (buys.length < 2){ var b1 = pick(flat); S.prices[b1.li][b1.p.id] = Math.round(b1.p.base * 0.65 * 100) / 100; var b2 = pick(flat); S.prices[b2.li][b2.p.id] = Math.round(b2.p.base * 0.70 * 100) / 100; }
+  if (sells.length < 2){ var s1 = pick(flat); S.prices[s1.li][s1.p.id] = Math.round(s1.p.base * 1.45 * 100) / 100; var s2 = pick(flat); S.prices[s2.li][s2.p.id] = Math.round(s2.p.base * 1.40 * 100) / 100; }
+  var mine = PRODUCTS.map(function(p){ return { p:p, price:S.prices[S.loc][p.id] }; });
+  if (!mine.some(function(x){ return x.price <= 0.85 * x.p.base; })){ var mb = pick(mine); S.prices[S.loc][mb.p.id] = Math.round(mb.p.base * 0.80 * 100) / 100; }
+  if (!mine.some(function(x){ return x.price >= 1.15 * x.p.base; })){ var ms = pick(mine); S.prices[S.loc][ms.p.id] = Math.round(ms.p.base * 1.25 * 100) / 100; }
+}
+
+// ================= PEOPLE GENERATORS =================
+var ROLE_INFO = {
+  runner:{ wage:50, title:"Runner", blurb:"Moves product at a spot, keeps 15% of what he sells." },
+  lookout:{ wage:75, title:"Lookout", blurb:"Eyes on the block. Warns you before raids land." },
+  muscle:{ wage:100, title:"Muscle", blurb:"+10 war power. Raids and robbers think twice." },
+  driver:{ wage:125, title:"Driver", blurb:"+1 major move a day. Travel stops half as likely." }
+};
+function genCandidate(){
+  var roles = ["runner","runner","lookout","muscle"];
+  if (S.rank >= 3 && !crewByRole("driver").length && !S.crew.some(function(c){ return c.role === "driver"; })) roles.push("driver");
+  var role = pick(roles);
+  return { id:"c" + ri(1000, 9999) + Date.now() % 1000, name:genName(), role:role, trait:pick(TRAITS),
+    wage:Math.round(ROLE_INFO[role].wage * rf(0.9, 1.2) / 5) * 5, loyalty:ri(50, 70), spot:-1, injured:0 };
+}
+function genBuyers(){
+  var spot = S.spots[S.activeSpot], L = LOCATIONS[S.activeSpot];
+  var repMult = 0.5 + S.rep / 100;
+  var heatMult = S.heat >= 75 ? 0.6 : (S.heat >= 50 ? 0.8 : 1);
+  var count = Math.round(ri(L.flow[0], L.flow[1]) * repMult * heatMult * spot.flowMult);
+  if (S.rank === 1) count = Math.max(1, Math.round(count * 0.65));
+  if (S.uncPressure) count = Math.max(1, Math.round(count * 0.5));
+  if (S.preacherActive && (S.activeSpot === 3 || S.activeSpot === 4)) count += 1;
+  if (S.assets.phone) count += 1;
+  if (S.onFire) count += 1;
+  count = clamp(count, 1, 7);
+  var types = [
+    { t:"Fiend", w:35, offer:1.10, rep:1 }, { t:"Regular", w:35, offer:rf(1.0, 1.15), rep:1 },
+    { t:"College Kid", w:12, offer:1.00, rep:1 }, { t:"Soldier", w:10, offer:1.15, rep:2 },
+    { t:"Whale", w:8, offer:1.25, rep:3 }
+  ];
+  var out = [];
+  for (var i = 0; i < count; i++){
+    var tw = 0; types.forEach(function(x){ tw += x.w; });
+    var r = Math.random() * tw, ty = types[0];
+    for (var j = 0; j < types.length; j++){ r -= types[j].w; if (r <= 0){ ty = types[j]; break; } }
+    var p = pick(PRODUCTS.filter(function(x){ return !x.hard || S.rank >= 4; }));
+    if (Math.random() < 0.45) p = prod(pick(L.hot));
+    var want = Math.random() < 0.5 ? ri(1, 5) : (Math.random() < 0.7 ? ri(6, 20) : ri(21, 60));
+    if (p.id === "coke" || p.id === "heroin") want = Math.max(1, Math.round(want * 0.5));
+    if (ty.t === "Whale") want *= 2;
+    if (ty.t === "Fiend") want = Math.max(1, Math.round(want * 0.6));
+    var priceHere = S.prices[S.activeSpot][p.id];
+    out.push({ name:genName(), type:ty.t, trait:pick(BUYER_LINES), prod:p.id, want:want,
+      offer:Math.round(priceHere * ty.offer * 100) / 100, rep:ty.rep });
+  }
+  return out;
+}
+function genDealer(){
+  var terr = ri(0, 7);
+  var rel = Math.random(); var reliability = rel < 0.4 ? "Solid" : (rel < 0.8 ? "Average" : "Shaky");
+  return { id:"d" + ri(1000, 9999) + Date.now() % 1000, name:genName(), trait:pick(TRAITS), territory:terr,
+    specialty:pick(["weed","coke","coke","percs","heroin","meth"]), reliability:reliability, known:false,
+    loyalty:50, cycleDay:S.day + ri(1, 3), owes:null, ordersDone:0, onTimeFronts:0, exclusive:false, active:true };
+}
+
+// ================= CUSTOMERS =================
+function serveBuyer(full){
+  var b = S.buyers[S.buyerIdx]; if (!b) return;
+  var have = S.stash[b.prod];
+  var qty = full ? Math.min(b.want, have) : Math.floor(have);
+  if (!full) qty = Math.min(b.want, have);
+  if (qty <= 0){ S.lastMsg = "You ain't holding. He walks off shaking his head. "; if (b.type === "Regular"){ S.rep = clamp(S.rep - 1, 0, 100); S.serveStreak = 0; S.onFire = false; } nextBuyer(); return; }
+  var partial = qty < b.want;
+  S.stash[b.prod] -= qty;
+  var take = Math.round(qty * b.offer);
+  S.cash += take; S.stats.earned += take;
+  S.rep = clamp(S.rep + b.rep, 0, 100);
+  S.heat = clamp(S.heat + Math.ceil(qty / 25), 0, 100);
+  S.serveStreak++; if (S.serveStreak >= 5) S.onFire = true;
+  S.lastMsg = (partial ? "You serve what you got — " : "Served. ") + money(take) + " for " + qty + prod(b.prod).unit + " of " + prod(b.prod).name + ". " + (S.onFire && S.serveStreak === 5 ? "🔥 You're ON FIRE — five straight served. " : "");
+  nextBuyer();
+}
+function sendOffBuyer(){
+  var b = S.buyers[S.buyerIdx]; if (!b) return;
+  if (S.rank <= 2 && !S.firstSendoff) S.firstSendoff = true;
+  if (b.type === "Regular" || b.type === "Whale"){ S.rep = clamp(S.rep - 1, 0, 100); S.serveStreak = 0; S.onFire = false; S.lastMsg = "You send him off. Word travels a little. "; }
+  else S.lastMsg = "You wave him off. No love lost. ";
+  nextBuyer();
+}
+function nextBuyer(){
+  S.buyerIdx++;
+  if (S.buyerIdx >= S.buyers.length){ S.mode = "postup"; S.sel = 0; }
+  paint();
+}
+
+// ================= OVERNIGHT SPOT SALES =================
+function overnightSales(){
+  var lines = [];
+  heldSpots().forEach(function(sp){
+    if (S.closedSpot === sp.loc){ lines.push(LOCATIONS[sp.loc].short + ": product was moved ahead of the raid — no sales, nothing taken."); return; }
+    var L = LOCATIONS[sp.loc];
+    var runner = S.crew.find(function(c){ return c.role === "runner" && c.spot === sp.loc && c.injured <= 0; });
+    var eff = runner ? 1 : (sp.loc === S.activeSpot ? 0.85 : 0.3);
+    if (S.assets.front && S.frontSpot === sp.loc) eff *= 1.25;
+    var qtyMult = sp.posture === "fast" ? 1.4 : (sp.posture === "tax" ? 0.6 : 1.0);
+    var priceMult = sp.posture === "fast" ? 0.8 : (sp.posture === "tax" ? 1.25 : 1.0);
+    var demand = Math.round(ri(L.flow[0], L.flow[1]) * (0.5 + S.rep / 100) * sp.flowMult * eff * qtyMult);
+    var sold = 0, gross = 0;
+    var order = L.hot.concat(PRODUCTS.map(function(p){ return p.id; }).filter(function(id){ return L.hot.indexOf(id) < 0; }));
+    for (var i = 0; i < order.length && sold < demand; i++){
+      var pid = order[i]; var can = Math.min(S.stash[pid], demand - sold);
+      if (can <= 0) continue;
+      S.stash[pid] -= can; sold += can;
+      gross += can * S.prices[sp.loc][pid] * priceMult;
+    }
+    var cut = runner ? Math.round(gross * 0.15) : 0;
+    var net = Math.round(gross) - cut;
+    sp.lastTake = net;
+    if (net > 0){ S.cash += net; S.stats.earned += net; lines.push(L.short + " moved " + money(net) + (runner ? " (runner kept " + money(cut) + ")" : " (nobody watching — light)") + "."); }
+    else if (demand > 0 && sold === 0){ S.rep = clamp(S.rep - 2, 0, 100); lines.push(L.short + ": buyers came, shelves were empty. Rep −2."); }
+    if (sp.posture === "tax") S.rep = clamp(S.rep - 1, 0, 100);
+    if (sp.posture === "street" && sold > 0) S.rep = clamp(S.rep + 1, 0, 100);
+  });
+  return lines;
+}
+
+// ================= RAIDS & STOPS =================
+function raidChance(){
+  if (S.heat < 20) return 0;
+  var p = Math.pow(S.heat - 15, 2) * 0.00006;
+  if (S.payrollCop) p *= 0.5;
+  return p;
+}
+function resolveRaid(li){
+  var lines = [];
+  var muscle = crewByRole("muscle").length;
+  var seiz = 0.40 - Math.min(0.20, muscle * 0.05) - GUNS[S.guns].seiz;
+  var lookout = S.crew.find(function(c){ return c.role === "lookout" && c.spot === li && c.injured <= 0; });
+  if (lookout) seiz -= 0.10;
+  if (S.assets.stashHouse) seiz -= 0.15;
+  if (S.spots[li].fortified) seiz -= 0.05;
+  seiz = clamp(seiz, 0.10, 0.40);
+  var lostUnits = 0;
+  PRODUCTS.forEach(function(p){ var l = Math.floor(S.stash[p.id] * seiz); S.stash[p.id] -= l; lostUnits += l; });
+  var cashExposed = S.assets.safe ? Math.min(S.cash, 5000) : S.cash;
+  var cashLost = S.assets.armored ? 0 : Math.round(cashExposed * (S.assets.lawyer ? 0.10 : 0.20));
+  S.cash -= cashLost;
+  var fine = GUNS[S.guns].fine || 0; S.cash = Math.max(0, S.cash - fine);
+  var arrested = null;
+  S.crew.forEach(function(c){ if (!arrested && c.spot === li && Math.random() < (S.heat >= 75 ? 0.30 : 0.15)) arrested = c; });
+  if (arrested){ S.crew = S.crew.filter(function(c){ return c !== arrested; }); }
+  S.raidsSuffered++;
+  lines.push("🚨 RAID on " + LOCATIONS[li].short + " — they took " + lostUnits + " units" + (cashLost ? " and " + money(cashLost) : "") + (fine ? " + a " + money(fine) + " gun fine" : "") + "." + (arrested ? " " + arrested.name + " got arrested. He don't talk — the rest of the crew respects it." : ""));
+  // bust check: only sustained recklessness, never early, never one roll early-game
+  if (S.day >= 10 && S.heat >= 75 && stashUnits() >= 75 && Math.random() < 0.06) return bust(lines, "The raid found weight, guns, and a reason. " + LOCATIONS[li].short + " was the spot that did it.");
+  if (S.raidsSuffered >= 3 && S.heat >= 85 && Math.random() < 0.25) return bust(lines, "Third raid. The task force had a whole board with your face on it.");
+  S.heat = clamp(S.heat - 30, 0, 100);
+  return lines;
+}
+function bust(lines, why){
+  if (S.assets.lawyer && !S.lawyerUsed){
+    S.lawyerUsed = true; S.cash = Math.max(0, S.cash - 4000); S.heat = 40;
+    lines.push("⚖️ Your lawyer earns every penny — the worst of it goes away for " + money(4000) + ". You walk. This time.");
+    return lines;
+  }
+  S.over = true; S.endCause = "busted"; S.bustLine = why;
+  return lines;
+}
+function travelStopCheck(){
+  var val = stashValue();
+  if (val < 400) return null;
+  if (S.assets.truck && !S.truckUsedToday){ S.truckUsedToday = true; return null; }
+  var L = LOCATIONS[S.loc];
+  var chance = clamp((val / 500) * (L.risk + 1) * (0.5 + S.heat / 100) * 0.04, 0, 0.35);
+  if (crewByRole("driver").length) chance *= 0.5;
+  if (Math.random() > chance) return null;
+  var roll = Math.random();
+  if (S.payrollCop || roll < 0.35){
+    var ask = clamp(Math.round(val * 0.10), 300, 2500);
+    return { kind:"shakedown", ask:ask, text:"Blue lights. The officer takes his time walking up. 'You know why I stopped you.' He glances at the car, then at you. This can go two ways — " + money(ask) + " says it goes the quiet way." };
+  }
+  if (roll < 0.75) return { kind:"warning", text:"Blue lights... then a wave-through. Somebody else was having a worse day. Your heart slows down somewhere around " + LOCATIONS[S.loc].short + "." };
+  // caught dirty
+  var lines = [];
+  var lost = 0; PRODUCTS.forEach(function(p){ var l = Math.floor(S.stash[p.id] * 0.5); S.stash[p.id] -= l; lost += l; });
+  S.cash = Math.max(0, S.cash - 1000);
+  if (S.day >= 10 && S.heat >= 75 && stashUnits() >= 50 && S.guns >= 3 && Math.random() < 0.15){
+    var b = bust(lines, "Caught dirty on " + LOCATIONS[S.loc].name + " with weight and an AR in reach. The gun did the talking.");
+    if (S.over) return { kind:"busted", text:b.join(" ") };
+    return { kind:"caught", text:b.join(" ") };
+  }
+  S.heat = clamp(S.heat + 20, 0, 100); S.rep = clamp(S.rep - 5, 0, 100);
+  return { kind:"caught", text:"They pop the trunk. " + lost + " units gone, " + money(1000) + " fine, and your face is in their memory now. You walk — this time. (Heat +20, Rep −5)" };
+}
+
+// ================= NIGHT RESOLUTION =================
+function nightResolution(){
+  var lines = [];
+  // 1. overnight sales
+  lines = lines.concat(overnightSales());
+  // 2. crew wages
+  var wages = 0; S.crew.forEach(function(c){ wages += c.wage; });
+  if (S.payrollCop) wages += 350;
+  if (wages > 0){
+    if (S.cash >= wages){ S.cash -= wages; S.crew.forEach(function(c){ c.loyalty = clamp(c.loyalty + 2, 0, 100); c.unpaid = 0; }); lines.push("Crew paid: " + money(wages) + (S.payrollCop ? " (incl. your man on the inside, $350)" : "") + "."); }
+    else {
+      S.crew.forEach(function(c){ c.unpaid = (c.unpaid || 0) + 1; c.loyalty = clamp(c.loyalty - (c.unpaid >= 2 ? 20 : 15), 0, 100); });
+      if (S.payrollCop){ S.payrollCop = false; S.heat = clamp(S.heat + 10, 0, 100); lines.push("You missed the payroll cop's money. He's gone — and he took his goodwill with him. (Heat +10)"); }
+      lines.push("⚠️ Couldn't cover wages (" + money(wages) + "). Loyalty is bleeding.");
+      S.crew = S.crew.filter(function(c){ if (c.unpaid >= 2 && Math.random() < 0.5){ lines.push(c.name + " walked. Two days no pay is a message."); return false; } return true; });
+    }
+  }
+  S.crew.forEach(function(c){ if (c.injured > 0) c.injured--; });
+  // 3. interest + front deadlines
+  if (S.debt > 0){ S.debt += 75; if (S.day % 3 === 0) lines.push("Big Unc's tab grew $75 in interest. It stands at " + money(S.debt) + "."); }
+  S.owed = S.owed.filter(function(o){
+    if (S.day > o.due && !o.late){ o.late = true; o.amt = Math.round(o.amt * 1.25); S.rep = clamp(S.rep - 5, 0, 100); S.trust[o.tier] = clamp((S.trust[o.tier] || 20) - 20, 0, 100); lines.push("⚠️ You're LATE to " + o.to + " — the tab jumped 25% to " + money(o.amt) + ". Your name took a hit."); }
+    return true;
+  });
+  if (S.frontCutoff && S.debt <= 0) S.frontCutoff = false;
+  // 4. dealer payback day
+  S.dealers.forEach(function(d){
+    if (!d.active) return;
+    if (d.owes && S.day >= d.owes.due && (!d.owes.overdue || (S.day - d.owes.due) % 3 === 0)){
+      var o = d.owes; var roll = Math.random() * 100;
+      var def = d.reliability === "Solid" ? 3 : (d.reliability === "Average" ? 8 : 18);
+      if (S.slidePenalty) def += S.slidePenalty;
+      if (d.onTimeFronts >= 3) def = Math.round(def / 2);
+      if (roll < def){ d.owes.overdue = true; lines.push("📒 " + d.name + " was due " + money(o.amt) + " — nothing. It's in the Book now."); }
+      else if (roll < def + (d.reliability === "Solid" ? 10 : (d.reliability === "Average" ? 25 : 40))){
+        d.owes.due = S.day + ri(1, 3); lines.push(d.name + " is short on the day — asked for a couple more days on " + money(o.amt) + ".");
+      } else {
+        S.cash += o.amt; S.stats.earned += o.amt; d.owes = null; d.loyalty = clamp(d.loyalty + 3, 0, 100); d.onTimeFronts++;
+        if (d.onTimeFronts >= 2) d.known = true;
+        lines.push("📒 " + d.name + " paid his tab — " + money(o.amt) + ". Clean.");
+      }
+    }
+    if (!d.owes && d.active && S.day >= d.cycleDay && S.rank >= 6 && S.hostToday.indexOf(d) < 0) S.hostToday.push(d);
+  });
+  // new dealers arrive at R6+
+  if (S.rank >= 6 && S.dealers.filter(function(d){ return d.active; }).length < (S.rank >= 7 ? 10 : 6) && Math.random() < 0.45){
+    var nd = genDealer(); S.dealers.push(nd); if (S.hostToday.indexOf(nd) < 0) S.hostToday.push(nd);
+    lines.push("A new dealer wants in: " + nd.name + ", out of " + LOCATIONS[nd.territory].short + ". He'll be by today.");
+  }
+  // 5. exclusives
+  S.exclusiveList = S.exclusiveList.filter(function(x){
+    var d = S.dealers.find(function(dd){ return dd.id === x.dealerId; });
+    if (!d || !d.active) return false;
+    if (Math.random() < 0.015 * (1 + S.heat / 100)){ var loss = Math.round(x.fronted * 0.5); S.cash = Math.max(0, S.cash - loss); S.heat = clamp(S.heat + 8, 0, 100); lines.push("🚨 Your exclusive man " + d.name + " got BUSTED. Your name was in his phone. Lost " + money(loss) + " of fronted value. (Heat +8)"); return false; }
+    if (Math.random() < 0.01){ var loss2 = Math.round(x.fronted * 0.5); S.cash = Math.max(0, S.cash - loss2); lines.push(d.name + " got robbed — lost " + money(loss2) + " of fronted value. He's out a few days."); return true; }
+    S.cash += x.daily; S.stats.earned += x.daily;
+    return true;
+  });
+  if (S.exclusiveList.length) lines.push("Exclusive supply deals paid " + money(S.exclusiveList.reduce(function(a, x){ return a + x.daily; }, 0)) + " today.");
+  // 6. The Move progress
+  heldSpots().forEach(function(sp){ /* own spots don't move */ });
+  S.spots.forEach(function(sp){
+    if (sp.moveDays > 0){
+      sp.moveDays++;
+      if (sp.moveDays >= 3){ sp.owner = "you"; sp.moveDays = 0; S.stats.spotsEver++; lines.push("🎉 THE MOVE WORKED — " + LOCATIONS[sp.loc].short + " is YOURS. Their customers defected without a shot fired."); }
+      else lines.push("The Move on " + LOCATIONS[sp.loc].short + ": day " + sp.moveDays + " of 3. Their people are drifting your way.");
+    }
+  });
+  // 7. heat bookkeeping
+  var L = LOCATIONS[S.activeSpot];
+  S.heat = clamp(S.heat + L.risk * 2, 0, 100);
+  if (S.spots[S.loc] && S.spots[S.loc].owner !== "you") S.heat = clamp(S.heat + 2, 0, 100);
+  if (S.guns === 4) S.heat = clamp(S.heat + 1, 0, 100);
+  if (S.assets.lawyer) S.heat = clamp(S.heat - 3, 0, 100);
+  if (S.payrollCop) S.heat = clamp(S.heat - 5, 0, 100);
+  S.heat = clamp(S.heat - 6, 0, 100);
+  if (S.day > 30) S.heat = Math.max(S.heat, Math.min(30, 2 * (S.day - 30)));
+  if (S.tipoffDays > 0) S.tipoffDays--;
+  // 8. rival quiet moves + war attacks + retaliation
+  if (S.day % 3 === 0){
+    var rv = pick(S.rivals.filter(function(r){ return r.spots.length; }));
+    if (rv){
+      var open = S.spots.find(function(sp){ return sp.owner === "open"; });
+      if (open && S.rank >= 2 && Math.random() < 0.5){ open.owner = "rival" + rv.id; rv.spots.push(open.loc); lines.push("Word is the " + rv.gang + " claimed " + LOCATIONS[open.loc].short + ". The map is filling in."); }
+      else { rv.strength = Math.min(95, rv.strength + 2); }
+    }
+  }
+  S.rivals.forEach(function(r){
+    if (r.status === "war" && Math.random() < 0.35){
+      var def = warPower() + ri(-10, 10);
+      if (def >= r.strength){ lines.push("The " + r.gang + " tested your spot last night and got turned around. Your people held."); }
+      else { var lost = 0; PRODUCTS.forEach(function(p){ var l = Math.floor(S.stash[p.id] * 0.10); S.stash[p.id] -= l; lost += l; }); S.heat = clamp(S.heat + 6, 0, 100); lines.push("🔥 The " + r.gang + " hit you in the night — " + lost + " units gone before your people pushed them off."); }
+    }
+  });
+  if (S.retaliation){ S.retaliation = false; var rl = 0; PRODUCTS.forEach(function(p){ var l = Math.floor(S.stash[p.id] * 0.10); S.stash[p.id] -= l; rl += l; }); lines.push("Retaliation for the stash hit — " + rl + " units lifted from your home spot in the night."); }
+  // 9. raid check (warning pre-empts)
+  if (Math.random() < raidChance()){
+    var owned = heldSpots();
+    var target = Math.random() < 0.6 ? S.activeSpot : pick(owned).loc;
+    var lookoutThere = S.crew.find(function(c){ return c.role === "lookout" && c.spot === target && c.injured <= 0; });
+    if ((lookoutThere && Math.random() < 0.7) || S.tipoffDays > 0) S.pendingRaid = { spot:target };
+    else lines = lines.concat(resolveRaid(target));
+  }
+  // 10. random event
+  if (!S.over && Math.random() < 0.55){
+    var ev = rollEvent();
+    if (ev) S.pendingEvent = ev;
+  }
+  // 11. streaks + records
+  var nw = netWorth();
+  if (nw > S.lastNW){ S.profitStreak++; if (S.profitStreak >= 3) S.onFire = true; } else { S.profitStreak = 0; if (nw < S.lastNW) S.onFire = false; }
+  S.lastNW = nw; S.stats.peakNW = Math.max(S.stats.peakNW, nw);
+  S.report = lines;
+  // 12. broke check
+  if (!S.over && S.cash < 50 && stashValue() < 100 && S.rank < 6){ S.over = true; S.endCause = "broke"; }
+  S.day++;
+  S.majorUsed = 0; S.traveled = false; S.travelAgain = false; S.metToday = {};
+  S.closedSpot = null; S.afterMarket = "empire"; S.truckUsedToday = false;
+  genPrices();
+}
+
+// ================= WAR =================
+function rivalOfSpot(li){ var o = S.spots[li].owner; if (o.indexOf("rival") === 0) return S.rivals[parseInt(o.slice(5), 10)]; return null; }
+function effStrength(r){ return Math.round(r.strength * (r.weakDays > 0 ? 0.7 : 1)); }
+function strengthWord(r){ var d = effStrength(r) - warPower(); if (d < -20) return "Weaker than you"; if (d < 10) return "About even"; if (d < 35) return "Stronger than you"; return "Way stronger — careful"; }
+function declareWar(r, li){
+  var cost = 2000 + Math.round(LOCATIONS[li].buyout * 0.25);
+  if (S.cash < cost) return "You need " + money(cost) + " to move like that.";
+  S.cash -= cost; S.heat = clamp(S.heat + 15, 0, 100); S.majorUsed++;
+  r.status = "war"; S.warTarget = li;
+  return "WAR. You put " + money(cost) + " on the table and word goes out: " + LOCATIONS[li].short + " is contested. (Heat +15)";
+}
+function hitSpot(r, li){
+  S.majorUsed++;
+  var mine = warPower() + ri(-15, 20), theirs = effStrength(r) + (S.spots[li].fortified ? 0 : 0) + ri(-8, 8);
+  var winP = clamp(55 + (mine - theirs) * 1.2, 10, 92);
+  S.heat = clamp(S.heat + 15, 0, 100);
+  if (Math.random() * 100 < winP){
+    S.spots[li].owner = "you"; r.spots = r.spots.filter(function(x){ return x !== li; }); S.stats.spotsEver++;
+    r.strength = Math.max(10, Math.round(r.strength * 0.7));
+    var L = LOCATIONS[li]; var lootVal = Math.round(((L.flow[0] + L.flow[1]) / 2) * 49 * 3 * rf(0.4, 0.7));
+    var cashPart = Math.round(lootVal / 2); S.cash += cashPart;
+    var hp = pick(L.hot); var units = Math.floor((lootVal / 2) / S.prices[li][hp]);
+    S.stash[hp] += units;
+    if (!r.spots.length) r.status = "cold";
+    return "💥 YOU TOOK " + L.short.toUpperCase() + ". Their people scattered. Loot: " + money(cashPart) + " cash + " + units + prod(hp).unit + " of " + prod(hp).name + " out of their stash. The " + r.gang + " are reeling.";
+  }
+  var lost = 0; PRODUCTS.forEach(function(p){ var l = Math.floor(S.stash[p.id] * 0.30); S.stash[p.id] -= l; lost += l; });
+  var hurt = null;
+  crewByRole("muscle").forEach(function(c){ if (Math.random() < 0.4){ c.injured = ri(3, 5); hurt = c; } });
+  S.heat = clamp(S.heat + 12, 0, 100);
+  if (mine < theirs / 2 && Math.random() < 0.10){ S.over = true; S.endCause = "killed"; S.bustLine = "The hit on " + LOCATIONS[li].short + " went wrong every way it could. You didn't come home."; return "It went wrong. All of it."; }
+  return "The hit failed. You lost " + lost + " units in the scramble" + (hurt ? ", and " + hurt.name + " is laid up a few days" : "") + ". The block heard all of it. (Heat +12)";
+}
+function suePeace(r){
+  var cost = 3000 + 1500 * r.spots.length;
+  if (r.temper === "Ghost"){ r.status = "cold"; return "The " + r.gang + " go quiet — ghosts don't sign treaties, they just fade. War's over."; }
+  if (r.temper === "Hothead" && warPower() <= effStrength(r)) return r.leader + " laughs in your man's face. 'Come see me when you winning.' The war stands.";
+  if (S.cash < cost) return "Peace costs " + money(cost) + " here. You don't have it.";
+  S.cash -= cost; r.status = "cold";
+  return "Peace, bought and paid for: " + money(cost) + ". " + r.leader + " nods once. Business is business.";
+}
+function raidStash(r){
+  S.majorUsed++; S.cash = Math.max(0, S.cash - 500); S.heat = clamp(S.heat + 10, 0, 100);
+  var recon = S.crew.some(function(c){ return c.role === "lookout" && c.injured <= 0; });
+  var p = clamp(45 + (warPower() - effStrength(r)) + (recon ? 10 : 0), 5, 90);
+  if (Math.random() * 100 < p){
+    var val = Math.round(rf(2000, 9000) * (1 + 0.3 * (r.spots.length - 1)));
+    S.pendingLoot = { val:Math.round(val * 0.6), rival:r.id };
+    return "CLEAN. Your people are in and out before the neighborhood wakes. The stash is yours to split — take it as product or fence it right now.";
+  }
+  var lines = "AMBUSHED — they were waiting. ";
+  var crew = S.crew.filter(function(c){ return c.injured <= 0; });
+  if (crew.length && Math.random() < 0.35){ var v = pick(crew); v.injured = ri(3, 5); lines += v.name + " caught the worst of it (out a few days). "; }
+  if (Math.random() < (S.heat >= 60 ? 0.20 : 0.12)){ var a = pick(S.crew); if (a){ S.crew = S.crew.filter(function(c){ return c !== a; }); lines += a.name + " got picked up in the sweep. "; } }
+  if (Math.random() < 0.25){ S.retaliation = true; lines += "And they know whose work it was. Watch your home spot tonight. "; }
+  S.heat = clamp(S.heat + 15, 0, 100);
+  return lines + "(Heat +15)";
+}
+
+// ================= COLLECTIONS (you're the creditor now) =================
+function collectSelf(d){
+  S.majorUsed++;
+  var roll = Math.random() * 100 + (d.reliability === "Solid" ? 20 : (d.reliability === "Shaky" ? -20 : 0));
+  var amt = d.owes.amt;
+  if (roll >= 50){ S.cash += amt; S.stats.earned += amt; d.owes = null; d.loyalty = clamp(d.loyalty + 2, 0, 100); S.slidePenalty = 0; return "You pull up yourself. " + d.name + " looks at you, looks at the street, and pays every dollar — " + money(amt) + ". Sometimes the boss showing up IS the collection department."; }
+  if (roll >= 20){ var part = Math.round(amt * 0.5); S.cash += part; d.owes.amt -= part; S.slidePenalty = 0; return "He scrapes together half — " + money(part) + " — and swears on everything the rest is coming. The Book keeps his name warm."; }
+  return "Nothing. Excuses, a story about HIS man not paying HIM. The tab stands at " + money(amt) + ", and now it's personal.";
+}
+function sendMuscle(d){
+  S.majorUsed++; S.heat = clamp(S.heat + 5, 0, 100);
+  var amt = d.owes.amt; var got = Math.round(amt * 0.6);
+  d.loyalty = clamp(d.loyalty - 15, 0, 100); S.slidePenalty = 0; S.fearDays = 14;
+  if (Math.random() < 0.15){ d.active = false; d.owes = null; return "Your muscle went by... and " + d.name + " was GONE. Packed, phone off, territory empty. The " + money(amt) + " tab dies with his reputation. Word travels anyway — nobody else wants to be next. (Heat +5)"; }
+  S.cash += got; S.stats.earned += got; d.owes = null;
+  return "Your muscle collected " + money(got) + " of the " + money(amt) + ". " + d.name + " pays his respects through gritted teeth. Every other dealer in the city heard about it by dinner — funny how on-time everybody's about to be. (Heat +5)";
+}
+function letSlide(d){
+  S.slidePenalty = (S.slidePenalty || 0) + 4;
+  if (S.rep >= 60){ d.loyalty = clamp(d.loyalty + 5, 0, 100); return "You let it slide — and the room reads it as a king's mercy. 'He ain't hurting. That's real boss energy.' " + d.name + " owes you more than money now."; }
+  return "You let it slide. The room reads it different at your level: soft. Other dealers' next payments just got shakier. The Book remembers.";
+}
+
+// ================= RANK CHECK =================
+function goalMet(){
+  var nw = netWorth(); var spots = heldSpots().length;
+  var dealers = S.dealers.filter(function(d){ return d.active; }).length;
+  switch (S.rank){
+    case 1: return S.debt <= 0;
+    case 2: return nw >= 5000;
+    case 3: return spots >= 2 && nw >= 15000;
+    case 4: return spots >= 3 && nw >= 40000;
+    case 5: return spots >= 4 && nw >= 100000;
+    case 6: return dealers >= 3 && nw >= 250000;
+    case 7: return false;
+  }
+  return false;
+}
+function doRankUp(){
+  if (S.rank === 1 && !S.uncPaid){ S.uncPaid = true; if (!HOF.fastestDebt || S.day < HOF.fastestDebt){ HOF.fastestDebt = S.day; saveHOF(); } }
+  S.rank++;
+  return RANKS[S.rank - 1];
+}
+
+// ================= EVENTS =================
+var EVENTS = [
+ { id:"payday", gate:function(){ return true; }, make:function(){ var qty = ri(15, 25); return { title:"💰 Payday Money", text:"A soldier off Bragg, check just cleared, wants " + qty + "g of Coke at +40% over street. Clean money, no drama.", choices:[
+   { label:"Serve him (" + qty + "g coke)", run:function(){ if (S.stash.coke < qty) return "You ain't holding enough. He salutes anyway and fades back to the barracks."; S.stash.coke -= qty; var take = Math.round(qty * S.prices[S.loc].coke * 1.4); S.cash += take; S.stats.earned += take; return "Served. " + money(take) + " — payday Fridays on Bragg are a Fayetteville holiday."; } },
+   { label:"Pass", run:function(){ return "You pass. Somebody else eats tonight."; } } ] }; } },
+ { id:"fiend", gate:function(){ return S.rank >= 2; }, make:function(){ var qty = ri(20, 30); return { title:"😬 Fiend of the Week", text:"A man at your spot is SWEATING through his shirt, eyes everywhere, cash in a shaking hand. Wants " + qty + "g of Crack at +40%. The money is real. So is the attention he brings.", choices:[
+   { label:"Serve him — heat be damned", run:function(){ if (S.stash.crack < qty) return "You don't have it. He damn near cries, then sprints toward somebody else's corner."; S.stash.crack -= qty; var take = Math.round(qty * S.prices[S.activeSpot].crack * 1.4); S.cash += take; S.heat = clamp(S.heat + 15, 0, 100); return money(take) + " in shaking bills. Half the block watched that. (Heat +15)"; } },
+   { label:"Send him off", run:function(){ return "You point down the street. 'Not here. Not today.' He goes. The block exhales."; } } ] }; } },
+ { id:"dry", gate:function(){ return true; }, make:function(){ var p = pick(PRODUCTS); return { title:"🏜️ Dry Spell", text:"Word comes down: " + p.name + " is DRY city-wide. Trucks aren't moving. Prices are about to jump for a couple days.", choices:[ { label:"Noted", run:function(){ S.marketEvent = { prod:p.id, mult:1.8, days:2 }; return "If you're holding " + p.name + ", you're about to eat. If you're not... the distributors still have some. For now."; } } ] }; } },
+ { id:"flood", gate:function(){ return true; }, make:function(){ var p = pick(PRODUCTS); return { title:"🌊 The Flood", text:"Somebody's shipment landed BIG. " + p.name + " is about to be everywhere and cheap for a couple days.", choices:[ { label:"Noted", run:function(){ S.marketEvent = { prod:p.id, mult:0.5, days:2 }; return "Buy the dip or get out of the way — " + p.name + " prices are falling through the floor."; } } ] }; } },
+ { id:"robbery", gate:function(){ return heldSpots().length > 0; }, make:function(){ return { title:"🔫 Robbery Attempt", text:"Two youngins tried your spot in the night, masks up, hearts louder than their plan.", choices:[ { label:"See how it went", run:function(){ var def = GUNS[S.guns].wp + 10 * crewByRole("muscle").length; if (def >= 25 || Math.random() < 0.4) return "They ran off empty when your people stepped out. The block saw that too — protection is advertising."; var lost = 0; PRODUCTS.forEach(function(p){ var l = Math.floor(S.stash[p.id] * 0.15); S.stash[p.id] -= l; lost += l; }); return "They got away with " + lost + " units before it was over. The spot needs a stronger shadow."; } } ] }; } },
+ { id:"skimmer", gate:function(){ return S.crew.some(function(c){ return c.role === "runner" && c.loyalty < 30; }); }, make:function(){ var c = S.crew.find(function(x){ return x.role === "runner" && x.loyalty < 30; }); return { title:"🫳 The Skimmer", text:c.name + "'s numbers have been light for days. Twenty, maybe forty percent light. Everybody on the crew has noticed. They're watching what you do.", choices:[
+   { label:"Let it slide — feed your people", run:function(){ c.loyalty = clamp(c.loyalty + 10, 0, 100); return "You say nothing. His take gets a little less light, his loyalty gets a little more real. Some bosses feed their people this way."; } },
+   { label:"Check him", run:function(){ S.crew = S.crew.filter(function(x){ return x !== c; }); S.crew.forEach(function(x){ x.loyalty = clamp(x.loyalty - 5, 0, 100); }); S.rep = clamp(S.rep + 3, 0, 100); return c.name + " is gone by sunrise. The crew stands a little straighter. Your name stands a little taller. (Rep +3)"; } } ] }; } },
+ { id:"sleeping", gate:function(){ return S.crew.some(function(c){ return c.role === "lookout" && c.loyalty < 30; }); }, make:function(){ var c = S.crew.find(function(x){ return x.role === "lookout" && x.loyalty < 30; }); return { title:"😴 Sleeping on Post", text:"Your runner found " + c.name + " ASLEEP on post last night. In a car. With the seat back. If a raid had come, nobody would have known.", choices:[
+   { label:"Fire him", run:function(){ S.crew = S.crew.filter(function(x){ return x !== c; }); return "He's gone before breakfast. The next lookout will have heard why."; } },
+   { label:"Dock him, keep him", run:function(){ c.loyalty = clamp(c.loyalty + 5, 0, 100); return "You dock him a day and keep him on. Mercy or management — either way, he owes you one."; } } ] }; } },
+ { id:"unc", gate:function(){ return S.rank === 1 && S.debt > 0 && S.day >= 6 && !S.uncPressure; }, make:function(){ return { title:"👴🏾 Big Unc Remembers", text:"Big Unc's nephew has started riding past your corner. Slow. Windows down. Your customers have noticed — business is about to get thin until that tab is handled.", choices:[
+   { label:"Put $300 on the tab now", run:function(){ if (S.cash < 300){ S.uncPressure = true; return "You don't even have the $300. The nephew keeps riding. Customers thin out until Unc is paid."; } var pay = Math.min(300, S.debt); S.cash -= pay; S.debt -= pay; S.uncPressure = S.debt > 0; return "You put " + money(pay) + " on it. The nephew nods once and stops riding — for now. The rest still stands."; } },
+   { label:"Ride it out", run:function(){ S.uncPressure = true; return "The nephew keeps riding. Your corner gets quiet. Unc's money has a long memory."; } } ] }; } },
+ { id:"tickets", gate:function(){ return !S.payrollCop && !S.copOffered && S.rank >= 2; }, make:function(){ return { title:"🎫 A Man About Parking Tickets", text:"A plainclothes man with a friendly face wants a word. He knows your spots, your schedule — and your price. '$350 a day,' he says, 'and certain phones ring before certain doors get kicked. Plus the heat just... cools.'", choices:[
+   { label:"Take the meeting — he's on payroll", run:function(){ S.payrollCop = true; S.copName = pick(["Officer D.","'Tickets'","Sgt. Friendly","Officer Cousin"]); S.copOffered = true; return S.copName + " smiles like a cousin at the cookout. Raids halve, stops turn into conversations, and the city cools 5 points a night. $350/day, auto-paid. Miss a payment and he's gone."; } },
+   { label:"Not interested", run:function(){ S.copOffered = true; return "You walk away clean. He shrugs — the offer has a way of coming back around."; } } ] }; } },
+ { id:"funeral", gate:function(){ return S.rivals.some(function(r){ return r.spots.length; }); }, make:function(){ var r = pick(S.rivals.filter(function(x){ return x.spots.length; })); return { title:"⚰️ A Rival, Distracted", text:"Word is " + r.leader + " of the " + r.gang + " is buried in family business for two days — a funeral, a wedding, nobody's sure. His spots are SOFT right now.", choices:[ { label:"Noted — two days", run:function(){ r.weakDays = 2; return "His defenses are at seventy cents on the dollar for two days. What you do with a window is your business."; } } ] }; } },
+ { id:"preacher", gate:function(){ return S.rank >= 3; }, make:function(){ var qty = 30; return { title:"⛪ The Preacher's Son", text:"Clean suit, church money, nobody's idea of a customer — he wants " + qty + " Percs at +30% and a standing arrangement. Serving him is great money. It also puts your name in respectable mouths.", choices:[
+   { label:"Serve him (" + qty + " percs)", run:function(){ if (S.stash.percs < qty) return "You can't fill it. He tips an invisible hat and buys a prayer instead."; S.stash.percs -= qty; var take = Math.round(qty * S.prices[S.activeSpot].percs * 1.3); S.cash += take; S.rep = clamp(S.rep + 6, 0, 100); S.preacherActive = true; return money(take) + " and a handshake like a contract. Ramsey and Raeford will send you their quiet money now. (Rep +6)"; } },
+   { label:"Too clean. Pass", run:function(){ return "You pass. Clean money spends the same, but it testifies different."; } } ] }; } },
+ { id:"shortcount", gate:function(){ return S.rank >= 2; }, make:function(){ return { title:"⚖️ Short Count", text:"Last package from your connect was LIGHT. Not by accident-light. By somebody's-thumb-light. You could say something, or you could be the man who doesn't cry about it.", choices:[
+   { label:"Say something", run:function(){ S.trust[3] = clamp(S.trust[3] - 5, 0, 100); var bonus = ri(150, 400); S.cash += bonus; return "He makes it right plus " + money(bonus) + " for the trouble — and marks you, quietly, as a man who counts. (City Distributor trust −5)"; } },
+   { label:"Eat it", run:function(){ S.trust[3] = clamp(S.trust[3] + 5, 0, 100); return "You say nothing. Two days later there's extra weight in your package and a nod that says he remembers. (City Distributor trust +5)"; } } ] }; } },
+ { id:"truck", gate:function(){ return !S.assets.truck && (S.truckOffers || 0) < 2; }, make:function(){ return { title:"🚚 Cousin With a Truck", text:"Your cousin (everybody's cousin) has a box truck, clean papers, and a price: $3,000. Carry capacity way up, and the Outskirts run gets real quiet with a truck like that.", choices:[
+   { label:"Buy the truck — $3,000", run:function(){ if (S.cash < 3000) return "You count your money twice. It doesn't change. He says the offer stands a while."; S.cash -= 3000; S.assets.truck = true; return "The truck is yours. Capacity up by 600 units and the road feels wider already."; } },
+   { label:"Pass", run:function(){ S.truckOffers = (S.truckOffers || 0) + 1; return "He shrugs. 'Offer stands. Trucks don't get cheaper, cousin.'"; } } ] }; } },
+ { id:"lips", gate:function(){ return S.crew.some(function(c){ return c.loyalty < 50; }); }, make:function(){ var c = pick(S.crew.filter(function(x){ return x.loyalty < 50; })); return { title:"👄 Loose Lips", text:c.name + " got drunk and got to TALKING last night. Names, spots, schedules. The wrong ears were in the room.", choices:[
+   { label:"Handle it quiet — he's done", run:function(){ S.crew = S.crew.filter(function(x){ return x !== c; }); S.crew.forEach(function(x){ x.loyalty = clamp(x.loyalty + 5, 0, 100); }); S.heat = clamp(S.heat + 6, 0, 100); return "He's fired before his hangover fades. The rest of the crew pours one out and tightens up. (Heat +6 — the words are still out there)"; } },
+   { label:"It'll blow over", run:function(){ var extra = Math.random() < 0.6 ? 7 : 0; S.heat = clamp(S.heat + 5 + extra, 0, 100); return extra ? "It did not blow over. It blew UP — detectives are asking about you by name. (Heat +12)" : "Days pass. Nothing comes of it. This time. (Heat +5)"; } } ] }; } },
+ { id:"undercut", gate:function(){ return S.rank >= 6 && S.dealers.some(function(d){ return d.active && !d.owes; }); }, make:function(){ var d = S.dealers.filter(function(x){ return x.active && !x.owes; }).sort(function(a, b){ return b.loyalty - a.loyalty; })[0]; return { title:"📉 The Undercut", text:"A rival supplier is whispering in " + d.name + "'s ear — better prices, same weight. Your best dealer is listening.", choices:[
+   { label:"Match it — keep him close", run:function(){ d.marginCut = true; d.loyalty = 90; return "You shave your margin on him 15% and he stays, locked in. Loyalty has a price. So does losing him."; } },
+   { label:"Let him shop", run:function(){ var stay = d.reliability === "Solid" ? 0.9 : (d.reliability === "Average" ? 0.6 : 0.3); if (Math.random() < stay) return "He shops around... and comes back. 'Grass ain't greener, it's just cut different.' Loyalty earned."; d.active = false; return "He's gone within the week. The rival's name gets said in one more room than yours."; } } ] }; } },
+ { id:"church", gate:function(){ return S.rank >= 4 && S.firstSendoff; }, make:function(){ return { title:"✉️ Church Money", text:"An envelope. No name. Inside: $400 and a note in careful handwriting — 'You turned my boy away empty when you could've taken his money. You might've saved him. We don't forget.'", choices:[ { label:"Accept it", run:function(){ S.cash += 400; S.rep = clamp(S.rep + 5, 0, 100); return "Way back when you were broke, you sent a customer off instead of serving him dirty. Somebody's mama noticed. (Rep +5)"; } } ] }; } }
+];
+function rollEvent(){
+  var cands = EVENTS.filter(function(e){
+    var seen = S.eventSeen[e.id];
+    if (seen && S.day - seen < 5) return false;
+    try{ return e.gate(); }catch(err){ return false; }
+  });
+  if (!cands.length) return null;
+  var e = pick(cands);
+  S.eventSeen[e.id] = S.day;
+  return e.make();
+}
+
+// ================= PAINT: HELPERS =================
+function hud(){
+  if (!S || S.mode === "title") return "";
+  return '<div class="hud"><span>💰 <b>' + money(S.cash) + '</b>' + (totalDebt() > 0 ? ' · owes <b>' + money(totalDebt()) + '</b>' : '') + '</span>' +
+    '<span>🔥 ' + S.heat + ' ' + heatWord() + '</span><span>📅 Day ' + S.day + '</span><span>' + rankName() + '</span></div>' +
+    '<div class="goal">Chapter goal: ' + RANKS[S.rank - 1].goal + ' · Net worth ' + money(netWorth()) + ' · Rep ' + S.rep + (S.onFire ? ' · 🔥 ON FIRE' : '') + '</div>';
+}
+function menuHTML(){
+  if (!menuOpts.length) return "";
+  var sel = S ? (S.sel || 0) : 0;
+  var prev = menuOpts[sel - 1], cur = menuOpts[sel], next = menuOpts[sel + 1];
+  if (!cur) return "";
+  return '<div class="focus">' +
+    (prev ? '<div class="fside" data-i="' + (sel - 1) + '">' + prev.label + '</div>' : '<div class="fside">&nbsp;</div>') +
+    '<div class="fcur" data-i="' + sel + '">' + cur.label + '</div>' +
+    (next ? '<div class="fside" data-i="' + (sel + 1) + '">' + next.label + '</div>' : '<div class="fside">&nbsp;</div>') +
+    '<div class="fpos">' + (sel + 1) + ' of ' + menuOpts.length + ' · swipe to choose, tap to pick</div></div>';
+}
+function setOpts(list){ menuOpts = list; if (S) S.sel = clamp(S.sel || 0, 0, Math.max(0, list.length - 1)); }
+function go(mode){ S.mode = mode; S.sel = 0; paint(); }
+function msg(text, next){ S.msgText = text; S.msgNext = next || "empire"; S.mode = "msg"; S.sel = 0; paint(); }
+
+// morning chain: report -> raid warning -> event -> customers
+function morningContinue(){
+  if (S.pendingRaid){ go("raidchoice"); return; }
+  afterRaidStep();
+}
+function afterRaidStep(){
+  if (S.pendingEvent){ go("event"); return; }
+  startCustomers();
+}
+function startCustomers(){
+  if (S.closedSpot === S.activeSpot){ S.lastMsg = "You moved the product out of " + LOCATIONS[S.activeSpot].short + " ahead of the raid — no customers today, but nothing was taken. "; go("postup"); return; }
+  S.buyers = genBuyers(); S.buyerIdx = 0; S.lastMsg = S.lastMsg || "";
+  go("customers");
+}
+function beginDay(){
+  if (S.marketEvent){ S.marketEvent.days--; if (S.marketEvent.days <= 0) S.marketEvent = null; }
+  S.rivals.forEach(function(r){ if (r.weakDays > 0) r.weakDays--; });
+  if (S.fearDays > 0) S.fearDays--;
+  if (S.debt <= 0) S.uncPressure = false;
+  S.lastMsg = "";
+  go("morning");
+}
+function endDay(){
+  nightResolution();
+  if (S.over){ finishCampaign(); go("over"); return; }
+  go("endday");
+}
+function finishCampaign(){
+  if (S.hofDone) return; S.hofDone = true;
+  HOF.bestRank = Math.max(HOF.bestRank, S.rank);
+  HOF.mostCash = Math.max(HOF.mostCash, S.stats.peakNW);
+  HOF.spotsEver += S.stats.spotsEver;
+  if (S.won) HOF.wins++;
+  saveHOF();
+}
+
+// ================= PAINT: SCREENS =================
+function paint(){
+  if (!stage) stage = document.getElementById("stage");
+  var h = "";
+  var m = S ? S.mode : "title";
+  if (m === "title"){
+    h += '<div style="margin-top:26px"><div class="kicker">Fayetteville · The 910</div><h1>KINGPIN:<br>910</h1>' +
+      '<div class="sub">Start a lil street thug. End the plug himself.</div></div>' +
+      '<div class="body center" style="margin-top:14px">Real product. Real amounts. They come to <i>you</i>.<br>Build a crew. Take the blocks. Bribe who you gotta.<br>Just don\'t get caught dirty.</div>';
+    var opts = [];
+    if (S && !S.over) opts.push({ label:"▶ Continue — Day " + S.day + ", " + rankName(), fn:function(){ beginDay(); } });
+    opts.push({ label: S ? "🆕 New campaign" : "🆕 Start — Day 1 on Murchison Rd", fn:function(){
+      if (S && !S.over && !S.confirmNew){ S.confirmNew = true; S.sel = 0; paint(); return; }
+      newCampaign();
+      S.report = ["Morning, nobody. You're a lil thug with $500, a corner on Murchison Rd, the last of a lost front in your pocket (20g weed, 10 percs) — and a $2,500 problem named " + S.uncName + ".", "The tab grows $75 a day. Chapter 1 is simple: pay Big Unc and become somebody."];
+      beginDay();
+    } });
+    if (S && !S.over && S.confirmNew) opts.push({ label:"↩️ Keep my current campaign", fn:function(){ S.confirmNew = false; paint(); } });
+    opts.push({ label:"❓ How it works", fn:function(){ go("howto"); } });
+    opts.push({ label:"🏆 Hall of Fame", fn:function(){ go("hof"); } });
+    setOpts(opts);
+    h += '<div class="small center" style="margin-top:10px">Build KP-1 · A campaign saves itself — close it, come back, it\'s still your corner.</div>';
+  }
+  else if (m === "howto"){
+    h += '<div class="kicker">How it works</div><h2>The day runs like this</h2>' +
+      '<div class="body">☀️ <b>Morning Report</b> — what your empire did overnight.<br>🧍 <b>Customers</b> — they come to YOUR spot. Serve, serve partial, or send off.<br>📦 <b>Post-Up</b> — set tonight\'s price posture at your spot.<br>🗺️ <b>Travel & Market</b> — move around the 910, buy low, sell high.<br>👑 <b>Empire move</b> — ONE major move a day: takeovers, wars, stash raids, collections. Everything else is free.<br>🌙 <b>Night</b> — your spots sell, crew gets paid (or doesn\'t), cops roll the dice.</div>' +
+      '<div class="body">Climb 7 ranks: Lil Thug → Corner Hustler → Block Captain → Shot Caller → Kingpin → <b>The Plug</b> → The Source of the 910. At the top, dealers come to YOU for weight — and owe YOU money.</div>' +
+      '<div class="body">Heat is the city\'s attention. Raids take product. Bribes are cheaper than lawyers. Usually.</div>';
+    setOpts([{ label:"↩️ Back", fn:function(){ go("title"); } }]);
+  }
+  else if (m === "hof"){
+    h += '<div class="kicker">Hall of Fame</div><h2>The city remembers</h2>' +
+      '<div class="row"><span>Campaigns run</span><b>' + HOF.campaigns + '</b></div>' +
+      '<div class="row"><span>Best rank reached</span><b>' + (HOF.bestRank ? RANKS[HOF.bestRank - 1].name : "—") + '</b></div>' +
+      '<div class="row"><span>Peak net worth</span><b>' + money(HOF.mostCash) + '</b></div>' +
+      '<div class="row"><span>Fastest Big Unc payoff</span><b>' + (HOF.fastestDebt ? HOF.fastestDebt + " days" : "—") + '</b></div>' +
+      '<div class="row"><span>Spots ever held</span><b>' + HOF.spotsEver + '</b></div>' +
+      '<div class="row"><span>Times you became The Source</span><b>' + HOF.wins + '</b></div>';
+    setOpts([{ label:"↩️ Back", fn:function(){ go("title"); } }]);
+  }
+  else if (m === "morning"){
+    h += hud() + '<div class="kicker">☀️ Morning Report — Day ' + S.day + '</div>';
+    var nameLine = null;
+    [20, 40, 60, 80].forEach(function(t){ if (S.rep >= t && !S.nameFlags[t]){ S.nameFlags[t] = 1; nameLine = NAME_LINES[t]; } });
+    if (nameLine) h += '<div class="note">🗣️ ' + nameLine + '</div>';
+    if (S.rep >= 60 && !S.vonToo && !S.rivals.some(function(r){ return r.id === 99; })){
+      S.vonToo = true;
+      S.rivals.push({ id:99, gang:"Von-Too's One-Man Mob", leader:"Von-Too " + pick(TAGS), trait:"A copycat riding YOUR name. Flattered and furious about it.", strength:18, temper:"Hothead", status:"cold", spots:[], raidReadyDay:0 });
+      h += '<div class="note">😤 A copycat named <b>Von-Too</b> is working corners under YOUR name. Handle him in the War Room — or hire him. He\'d love that.</div>';
+    }
+    if (!S.report.length) h += '<div class="body">A quiet night. The city slept. Your money mostly did too.</div>';
+    S.report.forEach(function(line){ h += '<div class="body">' + line + '</div>'; });
+    if (S.uncPressure) h += '<div class="badnote">Big Unc\'s nephew is riding past your corner. Business is thin until that tab is handled.</div>';
+    if (S.hostToday.length) h += '<div class="note">📞 Your dealers are calling today — ' + S.hostToday.map(function(d){ return d.name; }).join(", ") + '. Host them from the Empire menu.</div>';
+    h += '<div class="body small">Active spot: ' + LOCATIONS[S.activeSpot].name + ' · Stash: ' + Math.round(stashUnits()) + '/' + capacity() + ' units · ' + money(S.cash) + ' on hand</div>';
+    var opts2 = [{ label:"▶ Start the day", fn:function(){ morningContinue(); } }];
+    heldSpots().forEach(function(sp){ if (sp.loc !== S.activeSpot) opts2.push({ label:"📍 Run today from " + LOCATIONS[sp.loc].short, fn:function(){ S.activeSpot = sp.loc; paint(); } }); });
+    setOpts(opts2);
+  }
+  else if (m === "raidchoice"){
+    var rp = S.pendingRaid;
+    h += hud() + '<div class="kickred">🚨 Word on the street</div><h2>They\'re coming for ' + LOCATIONS[rp.spot].short + '</h2>' +
+      '<div class="body">Your ' + (S.tipoffDays > 0 ? 'tip-off network' : 'lookout') + ' earned their money — a raid is planned on ' + LOCATIONS[rp.spot].name + '. You\'ve got hours, not days. How do you play it?</div>';
+    var ropts = [];
+    ropts.push({ label:"💵 Buy the tip-off off — $1,500 (raid dies, heat −10)", fn:function(){ if (S.cash < 1500){ msg("You don't have $1,500. The clock is ticking.", "raidchoice"); S.mode = "raidchoice"; paint(); return; } S.cash -= 1500; S.heat = clamp(S.heat - 10, 0, 100); S.pendingRaid = null; msg("Phones ring in the right ears. The raid gets 'rescheduled' into nothing. (Heat −10)", "chain"); } });
+    ropts.push({ label:"📦 Move the product — nothing to take, no sales there today", fn:function(){ S.closedSpot = rp.spot; S.pendingRaid = null; msg("Everything moves to a cousin's garage by noon. If they come, they find brooms and folding chairs.", "chain"); } });
+    ropts.push({ label:"🎲 Ride it out", fn:function(){ S.pendingRaid = null; var lines = resolveRaid(rp.spot); if (S.over){ finishCampaign(); go("over"); return; } msg(lines.join(" "), "chain"); } });
+    setOpts(ropts);
+  }
+  else if (m === "msg"){
+    h += hud() + '<div class="card"><div class="ask">' + S.msgText + '</div></div>';
+    setOpts([{ label:"Continue", fn:function(){ var n = S.msgNext; if (n === "chain"){ afterRaidStep(); } else go(n); } }]);
+  }
+  else if (m === "event"){
+    var ev = S.pendingEvent;
+    h += hud() + '<div class="kicker">The streets provide</div><h2>' + ev.title + '</h2><div class="card"><div class="ask">' + ev.text + '</div></div>';
+    setOpts(ev.choices.map(function(c){ return { label:c.label, fn:function(){ var res = c.run(); S.pendingEvent = null; S.eventText = res; go("eventresult"); } }; }));
+  }
+  else if (m === "eventresult"){
+    h += hud() + '<div class="card"><div class="ask">' + S.eventText + '</div></div>';
+    setOpts([{ label:"▶ On with the day", fn:function(){ startCustomers(); } }]);
+  }
+  else if (m === "customers"){
+    var b = S.buyers[S.buyerIdx];
+    h += hud() + '<div class="kicker">🧍 Your spot — ' + LOCATIONS[S.activeSpot].name + ' · customer ' + (S.buyerIdx + 1) + ' of ' + S.buyers.length + '</div>';
+    if (S.lastMsg) h += '<div class="note">' + S.lastMsg + '</div>';
+    if (b){
+      h += personCard({ name:b.name, role:b.type + " · wants " + b.want + prod(b.prod).unit + " " + prod(b.prod).name, trait:"“" + b.trait + "”" },
+        'Offers <b>' + money(b.offer) + '/' + prod(b.prod).unit + '</b> — total ' + money(b.offer * b.want) + ' · Street here: ' + money(S.prices[S.activeSpot][b.prod]) + ' · You hold ' + S.stash[b.prod] + prod(b.prod).unit);
+      var copts = [];
+      var have = S.stash[b.prod];
+      if (have >= b.want) copts.push({ label:"✅ Serve him — " + money(b.offer * b.want), fn:function(){ serveBuyer(true); } });
+      else if (have > 0) copts.push({ label:"🟡 Serve what you got (" + Math.floor(have) + prod(b.prod).unit + ") — " + money(b.offer * Math.floor(have)), fn:function(){ serveBuyer(false); } });
+      else copts.push({ label:"❌ You ain't holding any", fn:function(){ serveBuyer(true); } });
+      copts.push({ label:"🚪 Send him off", fn:function(){ sendOffBuyer(); } });
+      setOpts(copts);
+    }
+  }
+  else if (m === "postup"){
+    var sp = S.spots[S.activeSpot];
+    h += hud() + '<div class="kicker">📦 Post-Up — ' + LOCATIONS[S.activeSpot].name + ' tonight</div>';
+    if (S.lastMsg) h += '<div class="note">' + S.lastMsg + '</div>';
+    h += '<div class="body">Your spot sells overnight from your stash' + (S.crew.some(function(c){ return c.role === "runner" && c.spot === S.activeSpot; }) ? ' — your runner works it at full strength' : ' — no runner here, so it earns light (30%)') + '. Set the posture:</div>';
+    setOpts([
+      { label:"⚖️ Street price — steady, rep grows" + (sp.posture === "street" ? " ✓" : ""), fn:function(){ sp.posture = "street"; go("travel"); } },
+      { label:"🔥 Move it fast — −20% price, +40% volume" + (sp.posture === "fast" ? " ✓" : ""), fn:function(){ sp.posture = "fast"; go("travel"); } },
+      { label:"💰 Tax 'em — +25% price, −40% volume, rep dips" + (sp.posture === "tax" ? " ✓" : ""), fn:function(){ sp.posture = "tax"; go("travel"); } }
+    ]);
+  }
+  else if (m === "travel"){
+    h += hud() + '<div class="kicker">🗺️ The 910 — where to?</div><div class="body small">You\'re at ' + LOCATIONS[S.loc].name + '. Carrying ' + money(stashValue()) + ' in product. Hot zones watch heavy bags.</div>';
+    var topts = LOCATIONS.map(function(L, li){
+      var row = S.prices[li]; var best = null, worst = null;
+      PRODUCTS.forEach(function(p){ var ratio = row[p.id] / p.base; if (!best || ratio < best.r) best = { n:p.name, r:ratio }; if (!worst || ratio > worst.r) worst = { n:p.name, r:ratio }; });
+      var owner = S.spots[li].owner === "you" ? " · YOURS" : (S.spots[li].owner === "open" ? " · open" : "");
+      return { label:(li === S.loc ? "📍 " : "") + L.name + " — cheap " + best.n + ", dear " + worst.n + owner, fn:function(){
+        if (li === S.loc){ go("market"); return; }
+        S.loc = li; S.traveled = true;
+        var stop = travelStopCheck();
+        if (stop){ S.stopData = stop; go("stopresult"); } else go("market");
+      } };
+    });
+    setOpts(topts);
+  }
+  else if (m === "stopresult"){
+    var sd = S.stopData;
+    h += hud() + '<div class="kickred">🚔 Traffic stop</div><div class="card"><div class="ask">' + sd.text + '</div></div>';
+    var sopts = [];
+    if (sd.kind === "shakedown"){
+      sopts.push({ label:"💵 Pay the " + money(sd.ask) + " — quiet way", fn:function(){ S.cash = Math.max(0, S.cash - sd.ask); msg("He folds the money once, slow, and waves you on like you're traffic. Because now, you are.", "market"); } });
+      sopts.push({ label:"🎲 Refuse", fn:function(){ if (Math.random() < 0.5){ var lost = 0; PRODUCTS.forEach(function(p){ var l = Math.floor(S.stash[p.id] * 0.15); S.stash[p.id] -= l; lost += l; }); msg("He takes his time and takes " + lost + " units 'for evidence.' The rest of you is free to go.", "market"); } else msg("'...Have a nice day, sir.' He folds first. The whole block just got a story.", "market"); } });
+    } else if (sd.kind === "busted"){
+      sopts.push({ label:"…", fn:function(){ finishCampaign(); go("over"); } });
+    } else {
+      sopts.push({ label:"▶ Roll on to the market", fn:function(){ go("market"); } });
+    }
+    setOpts(sopts);
+  }
+  else if (m === "market"){
+    var L2 = LOCATIONS[S.loc];
+    h += hud() + '<div class="kicker">🏪 Market — ' + L2.name + '</div>' +
+      '<div class="body small">' + L2.flavor + '<br>Stash: ' + Math.round(stashUnits()) + '/' + capacity() + ' units · ' + money(S.cash) + ' · Prices are per unit, vs street base.</div>';
+    var mopts = PRODUCTS.filter(function(p){ return !p.hard || S.rank >= 4 || S.stash[p.id] > 0; }).map(function(p){
+      var price = S.prices[S.loc][p.id];
+      var arrow = price > p.base * 1.05 ? '<span class="up">▲ dear</span>' : (price < p.base * 0.95 ? '<span class="down">▼ cheap</span>' : '•');
+      return { label:p.name + " — hold " + S.stash[p.id] + p.unit + " · " + money(price) + "/" + p.unit + " " + arrow, fn:function(){ S.trade = { prod:p.id, side:"buy" }; go("amount"); } };
+    });
+    if (S.afterMarket !== "night" && S.majorUsed < majorCap()) mopts.push({ label:"🚗 Travel again — costs your major move", fn:function(){ S.majorUsed++; S.afterMarket = "night"; go("travel"); } });
+    mopts.push({ label: S.afterMarket === "night" ? "🌙 Done — end the day" : "👑 Done — Empire phase", fn:function(){ if (S.afterMarket === "night") endDay(); else go("empire"); } });
+    setOpts(mopts);
+  }
+  else if (m === "amount"){
+    var tp = prod(S.trade.prod); var price = S.prices[S.loc][tp.id];
+    h += hud() + '<div class="kicker">' + (S.trade.side === "buy" ? "🛒 Buying" : "💵 Selling") + ' — ' + LOCATIONS[S.loc].name + '</div>' +
+      '<div class="card"><div class="ask">' + tp.name + ' at ' + money(price) + '/' + tp.unit + ' (street base ' + money(tp.base) + ')</div>' +
+      '<div class="small">You hold ' + S.stash[tp.id] + tp.unit + ' · Cash ' + money(S.cash) + ' · Stash room ' + Math.max(0, Math.round(capacity() - stashUnits())) + ' units. Bulk buys discount per unit.</div></div>';
+    var aopts = [{ label: S.trade.side === "buy" ? "⇄ Switch to SELL" : "⇄ Switch to BUY", fn:function(){ S.trade.side = S.trade.side === "buy" ? "sell" : "buy"; paint(); } }];
+    tp.tiers.forEach(function(units, ti){
+      if (S.trade.side === "buy"){
+        var total = Math.round(units * price * bulkMult(units));
+        aopts.push({ label:"Buy " + tp.tn[ti] + " — " + money(total), fn:function(){
+          if (S.cash < total){ S.lastMsg = "Not enough cash for that."; paint(); return; }
+          if (stashUnits() + units > capacity()){ S.lastMsg = "No room — your stash caps at " + capacity() + " units. Sell something or upgrade your carry."; paint(); return; }
+          S.cash -= total; S.stash[tp.id] += units; S.heat = clamp(S.heat + Math.ceil(units / 50), 0, 100);
+          S.lastMsg = "Bought " + tp.tn[ti] + " of " + tp.name + " for " + money(total) + "."; paint();
+        } });
+      } else {
+        var qty = Math.min(units, Math.floor(S.stash[tp.id]));
+        var tot2 = Math.round(qty * price * bulkMult(qty)); // market pays wholesale on weight, same curve as buys — no same-spot arbitrage
+        aopts.push({ label:"Sell " + tp.tn[ti] + (qty < units ? " (only " + qty + ")" : "") + " — " + money(tot2), fn:function(){
+          if (qty <= 0){ S.lastMsg = "None to sell."; paint(); return; }
+          S.stash[tp.id] -= qty; S.cash += tot2; S.stats.earned += tot2; S.heat = clamp(S.heat + Math.ceil(qty / 25), 0, 100);
+          S.lastMsg = "Sold " + qty + tp.unit + " of " + tp.name + " for " + money(tot2) + "."; paint();
+        } });
+      }
+    });
+    if (S.lastMsg) h += '<div class="note">' + S.lastMsg + '</div>';
+    aopts.push({ label:"↩️ Back to market", fn:function(){ S.lastMsg = ""; go("market"); } });
+    setOpts(aopts);
+  }
+  else if (m === "empire"){
+    h += hud() + '<div class="kicker">👑 Empire Phase — Day ' + S.day + '</div>' +
+      '<div class="body">Major moves left today: <b>' + Math.max(0, majorCap() - S.majorUsed) + '</b> of ' + majorCap() + ' (takeovers, wars, stash raids, muscle collections). Everything else is free.</div>';
+    var eopts = [
+      { label:"🤝 Meet a distributor", fn:function(){ go("tiers"); } },
+      { label:"🗺️ Territory — the 8 spots", fn:function(){ go("territory"); } },
+      { label:"👥 Crew — " + S.crew.length + " of " + RANKS[S.rank - 1].crewCap, fn:function(){ go("crew"); } },
+      { label:"🔫 Arsenal — " + GUNS[S.guns].name, fn:function(){ go("arsenal"); } },
+      { label:"🏦 Assets & upgrades", fn:function(){ go("assets"); } },
+      { label:"⚔️ War Room", fn:function(){ go("warroom"); } },
+      { label:"📒 The Book — who owes who", fn:function(){ go("book"); } }
+    ];
+    if (S.rank >= 6) eopts.push({ label:"📞 Host your dealers" + (S.hostToday.length ? " — " + S.hostToday.length + " waiting" : ""), fn:function(){ go("host"); } });
+    eopts.push({ label:"🌃 Lay low — heat −10, rep −2, end the day", fn:function(){ S.heat = clamp(S.heat - 10, 0, 100); S.rep = clamp(S.rep - 2, 0, 100); endDay(); } });
+    eopts.push({ label:"🌙 End the day", fn:function(){ endDay(); } });
+    setOpts(eopts);
+  }
+  else if (m === "tiers"){
+    h += hud() + '<div class="kicker">🤝 Distributors</div><div class="body small">Bigger tiers, better prices — if you\'ve got the rank and the minimum. One meeting per tier per day.</div>';
+    var tiopts = SUPPLIERS.map(function(sup){
+      var locked = S.rank < sup.unlockRank;
+      var done = S.metToday[sup.tier];
+      var extra = sup.tier === 2 && S.debt > 0 ? " · you owe him " + money(S.debt) : "";
+      return { label:(locked ? "🔒 " : "") + sup.title + " — prices ×" + sup.mult + ", min " + money(sup.min) + extra + (done ? " · done today" : ""), fn:function(){
+        if (locked){ msg("That door opens at rank " + sup.unlockRank + " (" + RANKS[sup.unlockRank - 1].name + ").", "tiers"); return; }
+        if (done){ msg("He's handled business with you today. Tomorrow.", "tiers"); return; }
+        openMeeting(sup.tier);
+      } };
+    });
+    tiopts.push({ label:"↩️ Back", fn:function(){ go("empire"); } });
+    setOpts(tiopts);
+  }
+  else if (m === "meeting"){
+    var mt = S.meeting; var mp = prod(mt.prodId); var sup2 = SUPPLIERS[mt.tier - 1];
+    h += hud() + personCard({ name:mt.name, role:sup2.title, trait:mt.line },
+      'His price: <b>' + money(mt.total) + '</b> for ' + mt.units + mp.unit + ' of ' + mp.name + ' (' + money(mt.total / mt.units) + '/unit — street base ' + money(mp.base) + ')' + (mt.tier >= 3 ? ' · Trust ' + S.trust[mt.tier] : ''));
+    var vgopts = [{ label:"💵 Buy it — " + money(mt.total), fn:function(){
+      if (S.cash < mt.total){ msg("You count it twice. It ain't there. He watches you count.", "meeting"); return; }
+      if (stashUnits() + mt.units > capacity()){ msg("No room for " + mt.units + " units — your stash caps at " + capacity() + ".", "meeting"); return; }
+      S.cash -= mt.total; S.stash[mt.prodId] += mt.units; S.heat = clamp(S.heat + Math.ceil(mt.units / 50), 0, 100); S.metToday[mt.tier] = 1;
+      msg("Weight changes hands. " + mt.units + mp.unit + " of " + mp.name + " is yours. Now make it money.", "empire");
+    } }];
+    if (!mt.haggled) vgopts.push({ label:"🗣️ Haggle", fn:function(){
+      var chance = mt.tier >= 3 ? 45 + (S.trust[mt.tier] - 30) / 2 : 45;
+      mt.haggled = true;
+      if (Math.random() * 100 < chance){ mt.total = Math.round(mt.total * 0.9); msg("He studies you, then knocks 10% off like it cost him a tooth. 'Don't make me regret liking you.'", "meeting"); }
+      else if (Math.random() < 0.20){ S.metToday[mt.tier] = 1; if (mt.tier >= 3) S.trust[mt.tier] = clamp(S.trust[mt.tier] - 5, 0, 100); msg("Wrong day to test him. The deal's off — come back tomorrow with your manners.", "empire"); }
+      else { if (mt.tier >= 3) S.trust[mt.tier] = clamp(S.trust[mt.tier] - 5, 0, 100); msg("'The price is the price.' It stands. Buy it or walk — he's already looking past you.", "meeting"); }
+    } });
+    if (sup2.frontCap > 0) vgopts.push({ label:"📒 Front it — take it now, owe " + money(Math.round(mt.total * ((mt.tier >= 3 && S.trust[mt.tier] >= 50) ? 1.05 : 1.10))) + " in " + sup2.frontDays + " days", fn:function(){
+      if (mt.tier === 2 && S.debt > 0){ msg(S.uncName + " laughs once, no smile. 'You still owe me for the LAST front, nephew. Clear that, then we talk.'", "meeting"); return; }
+      var owedTier = S.owed.filter(function(o){ return o.tier === mt.tier; }).reduce(function(a, o){ return a + o.amt; }, 0);
+      if (owedTier + mt.total > sup2.frontCap){ msg("That's past what he'll put on your name (" + money(sup2.frontCap) + " at this level). Cash or smaller.", "meeting"); return; }
+      if (stashUnits() + mt.units > capacity()){ msg("No room for " + mt.units + " units.", "meeting"); return; }
+      var vig = (mt.tier >= 3 && S.trust[mt.tier] >= 50) ? 0.05 : 0.10;
+      var amt = Math.round(mt.total * (1 + vig));
+      S.owed.push({ to:sup2.title, amt:amt, due:S.day + sup2.frontDays, tier:mt.tier, late:false });
+      S.stash[mt.prodId] += mt.units; S.metToday[mt.tier] = 1;
+      msg("It's on the books: " + money(amt) + " due day " + (S.day + sup2.frontDays) + ". The weight is yours. So is the clock.", "empire");
+    } });
+    if (mt.tier === 2 && S.debt > 0) vgopts.push({ label:"💵 Pay on your tab — " + money(S.debt) + " standing", fn:function(){ go("paydebt"); } });
+    vgopts.push({ label:"🚪 Walk", fn:function(){ msg(pick(["'Come back when your money's posture right.'", "'Weight don't wait.' He turns back to his phone.", "'No hard feelings. Business is a door, not a wall.'"]), "empire"); } });
+    setOpts(vgopts);
+  }
+  else if (m === "paydebt"){
+    h += hud() + personCard({ name:S.uncName, role:"Big Unc — the tab", trait:"Fair but immovable. His money has a memory like an elephant and a temper like a landlord." },
+      'Standing tab: <b>' + money(S.debt) + '</b> · growing $75 a day · Cash: ' + money(S.cash));
+    var pdopts = [500, 1000].filter(function(a){ return a < S.debt; }).map(function(a){ return { label:"Pay " + money(a), fn:function(){ payDebt(a); } }; });
+    pdopts.push({ label:"💵 Pay it ALL — " + money(S.debt), fn:function(){ payDebt(S.debt); } });
+    pdopts.push({ label:"↩️ Back", fn:function(){ go("meeting"); } });
+    setOpts(pdopts);
+  }
+  else if (m === "territory"){
+    h += hud() + '<div class="kicker">🗺️ Territory</div><div class="body small">You hold ' + heldSpots().length + ' of ' + RANKS[S.rank - 1].spotCap + ' spots your rank allows.</div>';
+    var tropts = S.spots.map(function(sp){
+      var L3 = LOCATIONS[sp.loc];
+      var own = sp.owner === "you" ? "YOURS · took " + money(sp.lastTake) + " last night" : (sp.owner === "open" ? "OPEN" : rivalOfSpot(sp.loc).gang);
+      return { label:L3.name + " — " + own + " · risk " + L3.risk, fn:function(){ S.spotSel = sp.loc; go("spot"); } };
+    });
+    tropts.push({ label:"↩️ Back", fn:function(){ go("empire"); } });
+    setOpts(tropts);
+  }
+  else if (m === "spot"){
+    var sp2 = S.spots[S.spotSel]; var L4 = LOCATIONS[sp2.loc];
+    h += hud() + '<div class="kicker">🗺️ ' + L4.name + '</div><div class="body">' + L4.flavor + '</div>' +
+      '<div class="row"><span>Owner</span><b>' + (sp2.owner === "you" ? "YOU" : (sp2.owner === "open" ? "Nobody yet" : rivalOfSpot(sp2.loc).gang + " (" + rivalOfSpot(sp2.loc).leader + ")")) + '</b></div>' +
+      '<div class="row"><span>Flow</span><b>' + L4.flow[0] + "–" + L4.flow[1] + ' buyers/day</b></div><div class="row"><span>Heat risk</span><b>' + L4.risk + ' of 3</b></div>' +
+      (sp2.owner === "you" ? '<div class="row"><span>Last night</span><b>' + money(sp2.lastTake) + '</b></div><div class="row"><span>Fortified</span><b>' + (sp2.fortified ? "Yes" : "No") + '</b></div>' : '');
+    var sopts2 = [];
+    if (sp2.owner === "you"){
+      if (S.activeSpot !== sp2.loc) sopts2.push({ label:"📍 Make this my active spot", fn:function(){ S.activeSpot = sp2.loc; msg("Tomorrow starts at " + L4.name + ".", "territory"); } });
+      if (!sp2.fortified) sopts2.push({ label:"🛡️ Fortify — $400 (raids & wars hit softer)", fn:function(){ if (S.cash < 400){ msg("Fortifying costs $400.", "spot"); return; } S.cash -= 400; sp2.fortified = true; msg("Cameras that don't record, a door that doesn't open, and people who notice things. " + L4.short + " is harder now.", "spot"); } });
+    } else if (sp2.owner === "open"){
+      sopts2.push({ label:"🎯 Claim it — $500 setup", fn:function(){
+        if (heldSpots().length >= RANKS[S.rank - 1].spotCap){ msg("Your rank holds " + RANKS[S.rank - 1].spotCap + " spot(s). Rank up to expand.", "spot"); return; }
+        if (S.cash < 500){ msg("Claiming costs $500.", "spot"); return; }
+        S.cash -= 500; sp2.owner = "you"; S.stats.spotsEver++;
+        msg(L4.name + " is yours. Quiet, clean, and already earning a reputation.", "territory");
+      } });
+    } else {
+      var rv2 = rivalOfSpot(sp2.loc);
+      sopts2.push({ label:"💵 Buy them out — " + money(L4.buyout) + " (major move)", fn:function(){
+        if (S.majorUsed >= majorCap()){ msg("No major moves left today.", "spot"); return; }
+        if (heldSpots().length >= RANKS[S.rank - 1].spotCap){ msg("Your rank can't hold another spot yet.", "spot"); return; }
+        if (S.cash < L4.buyout){ msg("A buyout takes " + money(L4.buyout) + " cash, clean and quiet.", "spot"); return; }
+        S.majorUsed++; S.cash -= L4.buyout; sp2.owner = "you"; rv2.spots = rv2.spots.filter(function(x){ return x !== sp2.loc; }); S.stats.spotsEver++;
+        msg("Money talked. " + L4.name + " changes flags without a single shot. " + rv2.leader + " holds a grudge the size of a phone bill.", "territory");
+      } });
+      sopts2.push({ label:"🕊️ The Move — $300 + a free runner, flips in 3 nights", fn:function(){
+        if (S.majorUsed >= majorCap()){ msg("No major moves left today.", "spot"); return; }
+        if (heldSpots().length >= RANKS[S.rank - 1].spotCap){ msg("Your rank can't hold another spot yet.", "spot"); return; }
+        var free = S.crew.find(function(c){ return c.role === "runner" && c.spot === -1 && c.injured <= 0; });
+        if (!free){ msg("The Move needs a runner with no spot — hire one or free one up.", "spot"); return; }
+        if (S.cash < 300){ msg("The Move costs $300 in promo and free samples.", "spot"); return; }
+        S.majorUsed++; S.cash -= 300; free.spot = sp2.loc; sp2.moveDays = 1;
+        msg(free.name + " is posted up at " + L4.short + " with your prices and your product. Three nights of flooding the block and their customers defect. Slow. Quiet. Legal-ish.", "territory");
+      } });
+      sopts2.push({ label:"⚔️ Take it to the War Room", fn:function(){ S.rivalSel = rv2.id; go("rival"); } });
+    }
+    sopts2.push({ label:"↩️ Back", fn:function(){ go("territory"); } });
+    setOpts(sopts2);
+  }
+  else if (m === "crew"){
+    h += hud() + '<div class="kicker">👥 Your crew — ' + S.crew.length + ' of ' + RANKS[S.rank - 1].crewCap + '</div>' +
+      '<div class="body small">Wages come out every night, automatic. Miss pay and loyalty bleeds. Loyal crews don\'t skim, sleep, or talk.</div>';
+    var cropts = S.crew.map(function(c){
+      return { label:c.name.split(" ")[0] + " — " + ROLE_INFO[c.role].title + " · " + money(c.wage) + "/day · " + loyaltyWord(c) + (c.injured > 0 ? " · hurt (" + c.injured + "d)" : "") + (c.spot >= 0 ? " · @" + LOCATIONS[c.spot].short : ""), fn:function(){ S.memberSel = c.id; go("member"); } };
+    });
+    cropts.push({ label:"➕ Recruit — see who's around", fn:function(){ S.cands = [genCandidate(), genCandidate(), genCandidate()]; go("recruit"); } });
+    cropts.push({ label:"↩️ Back", fn:function(){ go("empire"); } });
+    setOpts(cropts);
+  }
+  else if (m === "recruit"){
+    h += hud() + '<div class="kicker">➕ Who\'s around</div>';
+    S.cands.forEach(function(c){ h += personCard(c, ROLE_INFO[c.role].blurb + ' Asks <b>' + money(c.wage) + '/day</b>.'); });
+    var ropts2 = S.cands.map(function(c){ return { label:"Hire " + c.name.split(" ")[0] + " (" + ROLE_INFO[c.role].title + ")", fn:function(){
+      if (S.crew.length >= RANKS[S.rank - 1].crewCap){ msg("Your rank runs a crew of " + RANKS[S.rank - 1].crewCap + ". Rank up for more hands.", "crew"); return; }
+      c.spot = -1; c.injured = 0; c.unpaid = 0; S.crew.push(c);
+      msg(c.name + " is on. First wages come out tonight — " + money(c.wage) + "/day. Put him somewhere useful.", "crew");
+    } }; });
+    ropts2.push({ label:"↩️ Nobody here", fn:function(){ go("crew"); } });
+    setOpts(ropts2);
+  }
+  else if (m === "member"){
+    var cm = S.crew.find(function(c){ return c.id === S.memberSel; });
+    if (!cm){ go("crew"); stage.innerHTML = h + menuHTML(); saveGame(); return; }
+    h += hud() + personCard(cm, 'Wage ' + money(cm.wage) + '/day · Loyalty ' + cm.loyalty + ' (' + loyaltyWord(cm) + ')' + (cm.spot >= 0 ? ' · Posted at ' + LOCATIONS[cm.spot].name : ' · Not posted anywhere') + (cm.injured > 0 ? ' · Hurt, back in ' + cm.injured + ' days' : ''));
+    var mopts2 = [];
+    if (cm.role === "runner" || cm.role === "lookout"){
+      heldSpots().forEach(function(sp){ if (sp.loc !== cm.spot) mopts2.push({ label:"📍 Post him at " + LOCATIONS[sp.loc].short, fn:function(){ cm.spot = sp.loc; msg(cm.name + " is posted at " + LOCATIONS[sp.loc].name + ".", "member"); } }); });
+      if (cm.spot >= 0) mopts2.push({ label:"📍 Pull him off his post", fn:function(){ cm.spot = -1; paint(); } });
+    }
+    mopts2.push({ label:"💵 Bonus — $50 (loyalty +5)", fn:function(){ if (S.cash < 50){ msg("A bonus takes $50 you don't have.", "member"); return; } S.cash -= 50; cm.loyalty = clamp(cm.loyalty + 5, 0, 100); msg("You peel off $50 in front of nobody. He notices anyway. That's the point.", "member"); } });
+    mopts2.push({ label:"🚪 Fire him", fn:function(){ S.crew = S.crew.filter(function(c){ return c !== cm; }); msg(cm.name + " nods slow, takes his hat, and becomes a story other crews tell.", "crew"); } });
+    mopts2.push({ label:"↩️ Back", fn:function(){ go("crew"); } });
+    setOpts(mopts2);
+  }
+  else if (m === "arsenal"){
+    h += hud() + '<div class="kicker">🔫 Arsenal</div>' +
+      '<div class="card"><div class="ask">Now holding: ' + GUNS[S.guns].name + '</div><div class="small">War power from iron: +' + GUNS[S.guns].wp + ' · Total war power: ' + warPower() + ' (crew muscle counts too). Bigger iron defends raids better — and reads worse if you\'re ever caught holding it.</div></div>';
+    var aropts = [];
+    if (S.guns < 4){ var nx = GUNS[S.guns + 1]; aropts.push({ label:"Buy up: " + nx.name + " — " + money(nx.cost), fn:function(){ if (S.cash < nx.cost){ msg("That iron costs " + money(nx.cost) + ".", "arsenal"); return; } S.cash -= nx.cost; S.guns++; msg("You trade up to " + nx.name + ". The city's math on you just changed.", "arsenal"); } }); }
+    if (S.guns > 0) aropts.push({ label:"Sell the iron back — " + money(Math.round(GUNS[S.guns].cost * 0.5)), fn:function(){ S.cash += Math.round(GUNS[S.guns].cost * 0.5); S.guns--; msg("Sold. The block feels a little lighter and a little less sure.", "arsenal"); } });
+    aropts.push({ label:"↩️ Back", fn:function(){ go("empire"); } });
+    setOpts(aropts);
+  }
+  else if (m === "assets"){
+    h += hud() + '<div class="kicker">🏦 Assets & upgrades</div><div class="body small">One-time buys that change the math of the whole run.</div>';
+    var aitems = [
+      { key:"phone", name:"📱 Second Phone — $150", desc:"The line stays ringing: +1 customer a day at your spot.", cost:150, can:function(){ return true; } },
+      { key:"safe", name:"🔐 A Real Safe — $800", desc:"Raids and robbers can only touch your first $5,000 cash.", cost:800, can:function(){ return true; } },
+      { key:"duffle", name:"🎒 Duffle — $1,500", desc:"Carry capacity 200.", cost:1500, can:function(){ return true; } },
+      { key:"stashHouse", name:"🏠 Stash House (Spring Lake) — $2,500", desc:"Capacity +300. Raids seize 15% less.", cost:2500, can:function(){ return true; } },
+      { key:"trunk", name:"🚗 Trunk Setup — $4,000", desc:"Carry capacity 400.", cost:4000, can:function(){ return !!S.assets.duffle; }, lock:"Needs the Duffle first" },
+      { key:"lawyer", name:"⚖️ The Lawyer — $4,000", desc:"Heat cools faster, raid cash losses halve, and your first would-be bust becomes a very expensive walk. (Rank 4+)", cost:4000, can:function(){ return S.rank >= 4; }, lock:"Rank 4+" },
+      { key:"front", name:"🏪 Corner Store Front — $6,000", desc:"Your ACTIVE spot becomes a front: overnight earnings +25%, permanently. (Rank 4+)", cost:6000, can:function(){ return S.rank >= 4; }, lock:"Rank 4+" },
+      { key:"armored", name:"🛡️ Armored Car — $12,000", desc:"Carry capacity 800. Raids take 0% of your cash.", cost:12000, can:function(){ return !!S.assets.trunk; }, lock:"Needs the Trunk first" }
+    ];
+    var asopts = [];
+    if (S.copOffered && !S.payrollCop) asopts.push({ label:"🎫 Put the cop on payroll — $350/day", fn:function(){ S.payrollCop = true; msg(S.copName + " is back on the team. $350 a night, and the city cools faster.", "assets"); } });
+    if (S.rep >= 30 && S.tipoffDays <= 0) asopts.push({ label:"📞 Buy tip-off cover — $300 (2 days of raid warnings)", fn:function(){ if (S.cash < 300){ msg("Cover costs $300.", "assets"); return; } S.cash -= 300; S.tipoffDays = 2; msg("For two days, every raid on your spots gets a phone call first.", "assets"); } });
+    aitems.forEach(function(it){
+      var owned = it.key === "lawyer" ? (S.assets.lawyer && !S.lawyerUsed) : !!S.assets[it.key];
+      var label = (owned ? "✓ " : "") + it.name + " — " + it.desc + (it.lock && !it.can() ? " 🔒 " + it.lock : "");
+      asopts.push({ label:label, fn:function(){
+        if (owned){ msg("Already yours.", "assets"); return; }
+        if (!it.can()){ msg("Locked: " + (it.lock || "") + ".", "assets"); return; }
+        if (S.cash < it.cost){ msg("That costs " + money(it.cost) + ".", "assets"); return; }
+        S.cash -= it.cost;
+        if (it.key === "lawyer"){ S.assets.lawyer = true; S.lawyerUsed = false; }
+        else if (it.key === "front"){ S.assets.front = true; S.frontSpot = S.activeSpot; }
+        else S.assets[it.key] = true;
+        msg(it.name.split(" — ")[0] + " — yours. The empire's math just changed.", "assets");
+      } });
+    });
+    asopts.push({ label:"↩️ Back", fn:function(){ go("empire"); } });
+    setOpts(asopts);
+  }
+  else if (m === "warroom"){
+    h += hud() + '<div class="kicker">⚔️ War Room</div><div class="body small">Your war power: <b>' + warPower() + '</b> (iron ' + GUNS[S.guns].wp + ' + muscle ' + (10 * crewByRole("muscle").length) + ' + name ' + Math.floor(S.rep / 5) + '). Strength you see on them is an estimate — Ghosts lie with their whole chest.</div>';
+    var wopts = S.rivals.filter(function(r){ return r.spots.length || r.status === "war" || r.id === 99; }).map(function(r){
+      return { label:r.gang + " — " + r.spots.length + " spot(s) · " + (r.status === "war" ? "AT WAR" : r.status), fn:function(){ S.rivalSel = r.id; go("rival"); } };
+    });
+    wopts.push({ label:"↩️ Back", fn:function(){ go("empire"); } });
+    setOpts(wopts);
+  }
+  else if (m === "rival"){
+    var r2 = S.rivals.find(function(r){ return r.id === S.rivalSel; });
+    if (!r2){ go("warroom"); stage.innerHTML = h + menuHTML(); saveGame(); return; }
+    h += hud() + personCard({ name:r2.leader, role:r2.gang + " · " + r2.temper, trait:r2.trait },
+      'Holds: ' + (r2.spots.length ? r2.spots.map(function(li){ return LOCATIONS[li].short; }).join(", ") : "no spots") + ' · Strength: ' + (r2.id === 99 ? "a name and a loud mouth" : strengthWord(r2)) + ' · Status: ' + r2.status.toUpperCase());
+    var ropts3 = [];
+    if (r2.id === 99){
+      ropts3.push({ label:"🤝 Hire Von-Too as a runner — $40/day (he'd love it)", fn:function(){
+        if (S.crew.length >= RANKS[S.rank - 1].crewCap){ msg("No crew room. The irony is not lost on him.", "rival"); return; }
+        S.crew.push({ id:"cvt", name:r2.leader, role:"runner", trait:r2.trait, wage:40, loyalty:65, spot:-1, injured:0, unpaid:0 });
+        S.rivals = S.rivals.filter(function(r){ return r.id !== 99; });
+        msg("Von-Too is YOUR runner now. He introduces himself as 'the other Von' to customers. Sales are sales.", "warroom");
+      } });
+      ropts3.push({ label:"👟 Run him off your name", fn:function(){ S.rivals = S.rivals.filter(function(r){ return r.id !== 99; }); S.rep = clamp(S.rep + 4, 0, 100); msg("One conversation. He'll be 'Von-Three' in another county by Friday. (Rep +4)", "warroom"); } });
+    } else {
+      if (r2.status !== "war") r2.spots.forEach(function(li){
+        ropts3.push({ label:"⚔️ Declare war — take " + LOCATIONS[li].short + " (" + money(2000 + Math.round(LOCATIONS[li].buyout * 0.25)) + ", major)", fn:function(){
+          if (S.rank < 4){ msg("Wars are a Shot Caller's tool — rank 4. Buyouts and Moves work today.", "rival"); return; }
+          if (S.majorUsed >= majorCap()){ msg("No major moves left today.", "rival"); return; }
+          msg(declareWar(r2, li), "rival");
+        } });
+      });
+      if (r2.status === "war"){
+        r2.spots.forEach(function(li){
+          ropts3.push({ label:"💥 Hit " + LOCATIONS[li].short + " (major)", fn:function(){
+            if (S.majorUsed >= majorCap()){ msg("No major moves left today.", "rival"); return; }
+            var res = hitSpot(r2, li);
+            if (S.over){ finishCampaign(); go("over"); return; }
+            msg(res, "rival");
+          } });
+        });
+        ropts3.push({ label:"🕊️ Sue for peace", fn:function(){ msg(suePeace(r2), "rival"); } });
+      }
+      if (S.rank >= 3) ropts3.push({ label:"🥷 Raid their stash — $500 (major)", fn:function(){
+        if (S.majorUsed >= majorCap()){ msg("No major moves left today.", "rival"); return; }
+        if (!crewByRole("muscle").length || S.guns < 2){ msg("A stash raid needs at least 1 muscle standing and real iron (Shotguns tier or better).", "rival"); return; }
+        if (S.cash < 500){ msg("The raid costs $500 in prep.", "rival"); return; }
+        var res2 = raidStash(r2);
+        if (S.pendingLoot){ S.lootText = res2; go("loot"); } else msg(res2, "rival");
+      } });
+    }
+    ropts3.push({ label:"↩️ Back", fn:function(){ go("warroom"); } });
+    setOpts(ropts3);
+  }
+  else if (m === "loot"){
+    var pl = S.pendingLoot;
+    h += hud() + '<div class="kicker">🥷 The haul</div><div class="card"><div class="ask">' + (S.lootText || "") + '</div><div class="small">The stash is worth about ' + money(pl.val) + ' on the street.</div></div>';
+    setOpts([
+      { label:"📦 Take it as product", fn:function(){ var p2 = pick(PRODUCTS.filter(function(x){ return !x.hard; })); var units = Math.floor(pl.val / p2.base); S.stash[p2.id] += units; S.pendingLoot = null; msg("Your people haul out " + units + p2.unit + " of " + p2.name + ". Their shelves are empty and yours are heavy.", "empire"); } },
+      { label:"💵 Fence it now — " + money(Math.round(pl.val * 0.67)), fn:function(){ var c2 = Math.round(pl.val * 0.67); S.cash += c2; S.stats.earned += c2; S.pendingLoot = null; msg("A fence takes it all off your hands within the hour. " + money(c2) + ", no names, no storage.", "empire"); } }
+    ]);
+  }
+  else if (m === "host"){
+    h += hud() + '<div class="kicker">📞 Host — you\'re the plug now</div>' +
+      '<div class="body small">Your wholesale posture: <b>' + S.wholesale.toUpperCase() + '</b> (fair = 55% of street, steady loyalty · going = 62% · tax = 68%, fat margins, dealers drift). Dealers waiting today: ' + S.hostToday.length + ' · Active dealers: ' + S.dealers.filter(function(d){ return d.active; }).length + '</div>';
+    var hopts = [
+      { label:"⚖️ Posture: Fair (55%)", fn:function(){ S.wholesale = "fair"; paint(); } },
+      { label:"⚖️ Posture: Going rate (62%)", fn:function(){ S.wholesale = "going"; paint(); } },
+      { label:"⚖️ Posture: Tax 'em (68%)", fn:function(){ S.wholesale = "tax"; paint(); } }
+    ];
+    S.hostToday.forEach(function(d){ hopts.push({ label:"📞 " + d.name + " — wants " + prod(d.specialty).name + " weight", fn:function(){ S.dealerSel = d.id; S.hostWork = null; go("dealer"); } }); });
+    hopts.push({ label:"📒 The Book — collections", fn:function(){ go("book"); } });
+    hopts.push({ label:"↩️ Back", fn:function(){ go("empire"); } });
+    setOpts(hopts);
+  }
+  else if (m === "dealer"){
+    var dd = S.dealers.find(function(d){ return d.id === S.dealerSel; });
+    if (!dd){ go("host"); stage.innerHTML = h + menuHTML(); saveGame(); return; }
+    if (!S.hostWork){
+      var units = S.rank >= 7 ? pick([100, 250, 500, 1000]) : pick([28, 50, 100, 250]);
+      var pm = { fair:0.55, going:0.62, tax:0.68 }[S.wholesale];
+      var per = Math.round(prod(dd.specialty).base * pm * (dd.marginCut ? 0.85 : 1) * 100) / 100;
+      S.hostWork = { units:units, prodId:dd.specialty, per:per, value:Math.round(units * per), stage:"offer" };
+    }
+    var hw = S.hostWork;
+    h += hud() + personCard(dd, 'Dealer · ' + LOCATIONS[dd.territory].short + ' · moves ' + prod(dd.specialty).name,
+      'Reliability: ' + (dd.known ? dd.reliability : "unproven") + ' · Loyalty ' + dd.loyalty + (dd.owes ? ' · <span class="red">OWES YOU ' + money(dd.owes.amt) + '</span>' : ''));
+    h += '<div class="card"><div class="ask">He wants ' + hw.units + prod(dd.specialty).unit + ' of ' + prod(dd.specialty).name + '. ' + (hw.stage === "offer" ? 'Your price: ' + money(hw.value) + ' (' + money(hw.per) + '/unit). You hold ' + S.stash[hw.prodId] + prod(dd.specialty).unit + '.' : 'His number: ' + money(hw.hisValue) + ' (' + money(hw.hisPer) + '/unit) against your ' + money(hw.value) + '.') + '</div></div>';
+    var dopts = [];
+    function finishDealer(){ S.hostToday = S.hostToday.filter(function(x){ return x !== dd; }); dd.cycleDay = S.day + ri(2, 4); S.hostWork = null; if (S.hostToday.length) go("host"); }
+    function sellAt(value, units, loyDelta){
+      var have = Math.floor(S.stash[hw.prodId]); var qty = Math.min(units, have);
+      if (qty <= 0){ msg("You ain't holding any " + prod(hw.prodId).name + ". He looks at you different — a plug with no product is just a man with a phone.", "host"); return; }
+      var pay = Math.round(value * qty / units);
+      S.stash[hw.prodId] -= qty; S.cash += pay; S.stats.earned += pay;
+      dd.loyalty = clamp(dd.loyalty + loyDelta, 0, 100); dd.ordersDone++; if (dd.ordersDone >= 2) dd.known = true;
+      finishDealer();
+      msg((qty < units ? "You sell what you've got — " : "Weight moves. ") + money(pay) + " from " + dd.name + ". This is the chair Big Unc used to sit in.", S.hostToday.length ? "host" : "empire");
+    }
+    if (hw.stage === "offer"){
+      dopts.push({ label:"💵 Sell at my price — " + money(hw.value), fn:function(){
+        var acc = { fair:0.90, going:0.75, tax:0.60 }[S.wholesale];
+        if (Math.random() > acc){ dd.loyalty = clamp(dd.loyalty - 1, 0, 100); if (S.wholesale === "tax" && Math.random() < 0.10){ dd.active = false; finishDealer(); msg(dd.name + " passes — and word is he's sourcing elsewhere now. Taxing has a price beyond money.", "host"); return; } finishDealer(); msg(dd.name + " passes at that price. 'I'll catch you next round.' The round always comes.", S.hostToday.length ? "host" : "empire"); return; }
+        sellAt(hw.value, hw.units, S.wholesale === "fair" ? 2 : (S.wholesale === "tax" ? -2 : 0));
+      } });
+      dopts.push({ label:"👂 Hear his number", fn:function(){ hw.hisPer = Math.round(hw.per * rf(0.88, 0.95) * 100) / 100; hw.hisValue = Math.round(hw.units * hw.hisPer); hw.stage = "his"; paint(); } });
+    } else {
+      dopts.push({ label:"🤝 Take his number — " + money(hw.hisValue), fn:function(){ sellAt(hw.hisValue, hw.units, 2); } });
+      dopts.push({ label:"🧍 Stand firm — my " + money(hw.value), fn:function(){
+        var acc = { fair:0.90, going:0.75, tax:0.60 }[S.wholesale];
+        if (Math.random() > acc){ finishDealer(); msg("He shakes his head and goes. Standing firm costs a deal sometimes. That's the job at this chair.", S.hostToday.length ? "host" : "empire"); return; }
+        sellAt(hw.value, hw.units, 0);
+      } });
+    }
+    if (!dd.owes) dopts.push({ label:"📒 Front him — he owes " + money(Math.round(hw.value * 1.10)), fn:function(){
+      var capF = S.rank >= 7 ? 60000 : 25000;
+      if (hw.value > capF){ msg("That front is past your per-dealer limit (" + money(capF) + "). Cash deals at this size.", "dealer"); return; }
+      var have = Math.floor(S.stash[hw.prodId]);
+      if (have < hw.units){ msg("You can't front what you don't hold.", "dealer"); return; }
+      S.stash[hw.prodId] -= hw.units;
+      dd.owes = { amt:Math.round(hw.value * 1.10), due:S.day + ri(2, 4) + 2, overdue:false };
+      dd.ordersDone++;
+      finishDealer();
+      msg("You front " + dd.name + " " + hw.units + prod(hw.prodId).unit + " of " + prod(hw.prodId).name + ". " + money(dd.owes.amt) + " due day " + dd.owes.due + ". It's in the Book — same book Unc kept on you.", S.hostToday.length ? "host" : "empire");
+    } });
+    if (dd.loyalty >= 60 && !dd.exclusive && S.exclusiveList.length < (S.rank >= 7 ? 3 : 2)) dopts.push({ label:"🏆 Offer exclusive supply (daily money)", fn:function(){
+      var daily = Math.round(((LOCATIONS[dd.territory].flow[0] + LOCATIONS[dd.territory].flow[1]) / 2) * 49 * 0.18);
+      S.exclusiveList.push({ dealerId:dd.id, daily:daily, fronted:daily * 3 });
+      dd.exclusive = true; finishDealer();
+      msg(dd.name + " buys ONLY from you now — " + money(daily) + "/day, automatic. You keep " + money(daily * 3) + " of value fronted to him. If he falls, some of it falls with him.", S.hostToday.length ? "host" : "empire");
+    } });
+    dopts.push({ label:"🚪 Send him off", fn:function(){ finishDealer(); msg("You send him off empty. The phone will ring again — it always does for the plug.", S.hostToday.length ? "host" : "empire"); } });
+    setOpts(dopts);
+  }
+  else if (m === "book"){
+    h += hud() + '<div class="kicker">📒 The Book</div>';
+    h += '<div class="book">' + (S.debt > 0 ? S.uncName + " — " + money(S.debt) + " — due since before Day 1. Growing $75 a day." : '<span class="struck">' + S.uncName + ' — $2,500 — PAID IN FULL</span> ✓ The line stays. Let it remind everybody.') + '</div>';
+    S.owed.forEach(function(o){ h += '<div class="book">' + o.to + ' — ' + money(o.amt) + ' — due day ' + o.due + (o.late ? ' · <span class="red">LATE</span>' : '') + '</div>'; });
+    var bkDealers = S.dealers.filter(function(d){ return d.owes; });
+    bkDealers.forEach(function(d){ h += '<div class="book">' + d.name + ' owes YOU — ' + money(d.owes.amt) + ' — due day ' + d.owes.due + (d.owes.overdue ? ' · <span class="red">OVERDUE</span>' : '') + '</div>'; });
+    if (!S.owed.length && !bkDealers.length && S.debt <= 0) h += '<div class="body">Clean pages. Nobody owes anybody. It won\'t last — it never does at your level.</div>';
+    var bopts = [];
+    if (S.debt > 0) bopts.push({ label:"💵 Go pay Big Unc", fn:function(){ openMeeting(2); } });
+    S.owed.forEach(function(o, i){ bopts.push({ label:"Pay " + o.to + " — " + money(o.amt), fn:function(){ S.paySel = i; go("payfront"); } }); });
+    bkDealers.forEach(function(d){ bopts.push({ label:"📒 Collect: " + d.name + " — " + money(d.owes.amt), fn:function(){ S.collectSel = d.id; go("collect"); } }); });
+    bopts.push({ label:"↩️ Back", fn:function(){ go("empire"); } });
+    setOpts(bopts);
+  }
+  else if (m === "payfront"){
+    var o2 = S.owed[S.paySel];
+    if (!o2){ go("book"); stage.innerHTML = h + menuHTML(); saveGame(); return; }
+    h += hud() + '<div class="book">' + o2.to + ' — you owe ' + money(o2.amt) + ' — due day ' + o2.due + (o2.late ? ' · LATE (already jumped 25% once)' : '') + '<br>Cash: ' + money(S.cash) + '</div>';
+    setOpts([
+      { label:"💵 Pay in full — " + money(o2.amt), fn:function(){ if (S.cash < o2.amt){ msg("Not enough cash to clear it.", "payfront"); return; } S.cash -= o2.amt; S.owed.splice(S.paySel, 1); S.trust[o2.tier] = clamp((S.trust[o2.tier] || 20) + 5, 0, 100); msg("Paid in full, on the record. Your name gets a little heavier in the right rooms.", "book"); } },
+      { label:"💵 Pay $500", fn:function(){ if (S.cash < 500){ msg("You don't have $500.", "payfront"); return; } S.cash -= 500; o2.amt -= 500; if (o2.amt <= 0) S.owed.splice(S.paySel, 1); msg("Five hundred on it. The rest still breathes down your neck.", "book"); } },
+      { label:"↩️ Back", fn:function(){ go("book"); } }
+    ]);
+  }
+  else if (m === "collect"){
+    var cd = S.dealers.find(function(d){ return d.id === S.collectSel; });
+    if (!cd || !cd.owes){ go("book"); stage.innerHTML = h + menuHTML(); saveGame(); return; }
+    h += hud() + personCard(cd, 'Dealer · ' + LOCATIONS[cd.territory].short, 'Owes you <b>' + money(cd.owes.amt) + '</b> · due day ' + cd.owes.due + (cd.owes.overdue ? ' · <span class="red">OVERDUE</span>' : '') + ' · Reliability: ' + (cd.known ? cd.reliability : 'unproven'));
+    var due = S.day >= cd.owes.due;
+    var copts2 = [];
+    if (due){
+      copts2.push({ label:"🚶 Collect it yourself (major move)", fn:function(){ if (S.majorUsed >= majorCap()){ msg("No major moves left today.", "collect"); return; } msg(collectSelf(cd), "book"); } });
+      copts2.push({ label:"💪 Send muscle (major move)", fn:function(){ if (S.majorUsed >= majorCap()){ msg("No major moves left today.", "collect"); return; } if (!crewByRole("muscle").length){ msg("No muscle standing to send.", "collect"); return; } msg(sendMuscle(cd), "book"); } });
+      copts2.push({ label:"🕊️ Let it slide", fn:function(){ msg(letSlide(cd), "book"); } });
+    } else {
+      h += '<div class="body">Not due yet. The Book is patient — until day ' + cd.owes.due + '.</div>';
+    }
+    copts2.push({ label:"↩️ Back", fn:function(){ go("book"); } });
+    setOpts(copts2);
+  }
+  else if (m === "endday"){
+    var nw2 = netWorth();
+    h += hud() + '<div class="kicker">🌙 End of Day ' + (S.day - 1) + '</div>' +
+      '<div class="row"><span>Cash</span><b>' + money(S.cash) + '</b></div>' +
+      '<div class="row"><span>Total owed</span><b>' + money(totalDebt()) + '</b></div>' +
+      '<div class="row"><span>Net worth</span><b>' + money(nw2) + '</b></div>' +
+      '<div class="row"><span>Stash</span><b>' + Math.round(stashUnits()) + ' units (' + money(stashValue()) + ' at base)</b></div>' +
+      '<div class="row"><span>Heat</span><b>' + S.heat + ' — ' + heatWord() + '</b></div>' +
+      '<div class="meter"><div class="meterfill" style="width:' + S.heat + '%"></div></div>' +
+      '<div class="row"><span>Rank</span><b>' + rankName() + '</b></div>' +
+      '<div class="body">Chapter goal: ' + RANKS[S.rank - 1].goal + (goalMet() && S.rank < 7 ? ' — <span class="green">DONE. Tomorrow you wake up bigger.</span>' : '') + '</div>' +
+      (S.rank === 7 ? '<div class="body">Days holding the crown: ' + S.daysAtTop + ' of 5 (needs 5+ dealers and $500,000 net worth)</div>' : '');
+    setOpts([{ label:"☀️ Wake up — Day " + S.day, fn:function(){
+      if (S.rank === 7){
+        var dl = S.dealers.filter(function(d){ return d.active; }).length;
+        if (dl >= 5 && netWorth() >= 500000) S.daysAtTop++; else S.daysAtTop = 0;
+        if (S.daysAtTop >= 5){ S.won = true; S.over = true; S.endCause = "won"; finishCampaign(); go("over"); return; }
+      }
+      if (S.rank < 7 && goalMet()){ doRankUp(); go("rankup"); return; }
+      beginDay();
+    } }]);
+  }
+  else if (m === "rankup"){
+    var unlocks = { 2:"Big Unc fronts you now, and regulars start finding your spot.", 3:"Crew of 4. A second spot has your name on it. Drivers start answering your calls.", 4:"The City Distributor takes your meetings. Wars are yours to declare.", 5:"The Source — out-of-state weight at the best prices in the game.", 6:"Dealers start coming to YOU. The chair flips. You're the plug now.", 7:"The whole 910's supply runs through your phone. Hold it 5 days and it's legend." };
+    h += '<div class="flash"><div class="kicker">Rank up</div><div style="font-size:44px;font-weight:bold;margin:10px 0">' + rankName() + '</div>' +
+      '<div class="body">' + (unlocks[S.rank] || "") + '</div><div class="sub">New chapter goal: ' + RANKS[S.rank - 1].goal + '</div></div>';
+    setOpts([{ label:"👑 Take the seat", fn:function(){ beginDay(); } }]);
+  }
+  else if (m === "over"){
+    var endLines = { 1:"A short story the block tells once.", 2:"He had a corner. The corner kept him.", 3:"Two blocks knew his name. Then the name got heavy.", 4:"He was making real decisions. That's when it gets dangerous.", 5:"Top of the food chain is just the bottom of somebody else's.", 6:"Dealers set their watches by his word.", 7:"Fayetteville don't move unless he say it move." };
+    var icon = S.won ? "👑" : (S.endCause === "busted" ? "🚔" : (S.endCause === "killed" ? "⚰️" : "💸"));
+    var title = S.won ? "THE SOURCE OF THE 910" : (S.endCause === "busted" ? "BUSTED" : (S.endCause === "killed" ? "GONE" : "BROKE"));
+    h += '<div style="margin-top:20px"><div class="bigemoji">' + icon + '</div><h1 style="font-size:40px">' + title + '</h1>' +
+      '<div class="sub">' + pick(HEADLINES) + '</div></div>' +
+      (S.bustLine ? '<div class="badnote">' + S.bustLine + '</div>' : '') +
+      '<div class="body center">"' + endLines[S.rank] + '"</div>' +
+      '<div class="row"><span>Final rank</span><b>' + rankName() + '</b></div>' +
+      '<div class="row"><span>Days</span><b>' + S.day + '</b></div>' +
+      '<div class="row"><span>Peak net worth</span><b>' + money(S.stats.peakNW) + '</b></div>' +
+      '<div class="row"><span>Spots held</span><b>' + heldSpots().length + '</b></div>' +
+      '<div class="row"><span>Dealers supplied</span><b>' + S.dealers.filter(function(d){ return d.active; }).length + '</b></div>' +
+      (S.rank >= 6 ? '<div class="row"><span>Share of the 910\'s supply</span><b>' + Math.min(95, S.dealers.filter(function(d){ return d.active; }).length * 9 + heldSpots().length * 4) + '%</b></div>' : '');
+    setOpts([
+      { label:"🆕 Run it back — new campaign", fn:function(){ S = null; try{ localStorage.removeItem("kingpin_campaign_v1"); }catch(e){} paint(); } },
+      { label:"🏆 Hall of Fame", fn:function(){ var keep = S; S = null; paint(); S = keep; go("hof"); } }
+    ]);
+  }
+  stage.innerHTML = h + menuHTML();
+  saveGame();
+}
+
+// ================= HELPERS USED BY SCREENS =================
+function majorCap(){ return 1 + (crewByRole("driver").length ? 1 : 0); }
+function loyaltyWord(c){ return c.loyalty >= 70 ? "Solid" : (c.loyalty >= 45 ? "Steady" : (c.loyalty >= 30 ? "Shaky" : "One foot out")); }
+function payDebt(amount){
+  var pay = Math.min(amount, S.debt);
+  if (S.cash < pay){ msg("You don't have " + money(pay) + " to put on it.", "paydebt"); return; }
+  S.cash -= pay; S.debt -= pay;
+  if (S.debt <= 0){ S.trust[2] = Math.max(S.trust[2], 50); msg(S.uncName + " counts it twice, slow. Then he stands up, crosses the line out of his book, and pours two fingers of something brown. 'Now we can do business like men. The tab is CLEAR.'", "empire"); }
+  else msg(money(pay) + " on the tab. " + money(S.debt) + " still stands between you and respect.", "meeting");
+}
+function openMeeting(tier){
+  var sup = SUPPLIERS[tier - 1];
+  var pool = PRODUCTS.filter(function(p){ return !p.hard || tier >= 3; });
+  var p = pick(pool);
+  var idx = tier === 1 ? ri(0, 1) : (tier === 2 ? ri(1, 2) : (tier === 3 ? ri(2, Math.min(3, p.tiers.length - 1)) : ri(Math.max(0, p.tiers.length - 2), p.tiers.length - 1)));
+  idx = clamp(idx, 0, p.tiers.length - 1);
+  var units = p.tiers[idx];
+  var total = Math.round(units * p.base * sup.mult * bulkMult(units));
+  if (total < sup.min){ total = sup.min; units = Math.max(units, Math.ceil(total / (p.base * sup.mult))); total = Math.round(units * p.base * sup.mult * bulkMult(units)); }
+  var name = tier === 2 ? S.uncName : (tier === 3 ? (S.t3Name || (S.t3Name = genName())) : (tier === 4 ? "The Source" : genName()));
+  var lines = { 1:pick(["My cousin's cousin. The product is real even if the paperwork ain't.", "He keeps looking at the door. The price is right though."]), 2:"Big Unc's office smells like old smoke and older money.", 3:"The Raleigh man. Never shows you his spot, never wastes your time.", 4:"Out of Atlanta. The weight crosses state lines so you don't have to." };
+  S.meeting = { tier:tier, prodId:p.id, units:units, total:total, haggled:false, name:name, line:lines[tier] };
+  go("meeting");
+}
+
+// ================= INPUT =================
+function selectCurrent(){ if (menuOpts[S.sel]) menuOpts[S.sel].fn(); }
+function cycle(d){ if (!S || !menuOpts.length) return; S.sel = clamp((S.sel || 0) + d, 0, menuOpts.length - 1); paint(); }
+var touchY = null;
+document.addEventListener("touchstart", function(e){ touchY = e.touches[0].clientY; }, { passive:true });
+document.addEventListener("touchend", function(e){
+  if (touchY === null) return;
+  var dy = e.changedTouches[0].clientY - touchY; touchY = null;
+  if (Math.abs(dy) > 24) cycle(dy < 0 ? 1 : -1);
+  else selectCurrent();
+}, { passive:true });
+document.addEventListener("wheel", function(e){ cycle(e.deltaY > 0 ? 1 : -1); }, { passive:true });
+document.addEventListener("keydown", function(e){
+  if (e.key === "ArrowDown" || e.key === "ArrowRight") cycle(1);
+  else if (e.key === "ArrowUp" || e.key === "ArrowLeft") cycle(-1);
+  else if (e.key === "Enter" || e.key === " ") selectCurrent();
+});
+document.addEventListener("click", function(e){
+  var t = e.target.closest ? e.target.closest("[data-i]") : null;
+  if (t && S){ var i = parseInt(t.getAttribute("data-i"), 10); if (i === S.sel) selectCurrent(); else { S.sel = i; paint(); } }
+});
+// boot
+stage = document.getElementById("stage");
+loadGame();
+paint();
+</script>
+</body>
+</html>

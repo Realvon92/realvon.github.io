@@ -35,6 +35,9 @@
   .card { background:#12100c; border:1px solid #3a352a; border-radius:12px; padding:14px 16px; margin:8px 0; }
   .ask { font-size:22px; line-height:1.35; }
   .note { background:#171410; border-left:3px solid #e0a83e; padding:8px 12px; font-size:18px; line-height:1.3; margin:8px 0; color:#e8e2d2; }
+  .robtrack { position:relative; height:36px; background:#1a1d24; border:1px solid #2c313c; border-radius:8px; margin:12px 0 4px; }
+  .robzone { position:absolute; top:0; bottom:0; background:#c9a227; opacity:.9; border-radius:4px; }
+  .robmark { position:absolute; top:-5px; bottom:-5px; width:6px; margin-left:-3px; background:#fff; border-radius:3px; box-shadow:0 0 9px #fff; }
   .badnote { background:#1a0f0e; border-left:3px solid #e0483e; padding:8px 12px; font-size:18px; line-height:1.3; margin:8px 0; color:#e8e2d2; }
   .row { display:flex; justify-content:space-between; font-size:19px; padding:5px 2px; border-bottom:1px solid #262219; }
   .bigemoji { font-size:56px; text-align:center; margin:6px 0; }
@@ -184,7 +187,7 @@ function netWorth(){
   heldSpots().forEach(function(sp){ nw += LOCATIONS[sp.loc].buyout || 2500; });
   return Math.round(nw);
 }
-function warPower(){ return GUNS[S.guns].wp + 10 * crewByRole("muscle").length + Math.floor(S.rep / 5); }
+function warPower(){ return GUNS[S.guns].wp + 10 * crewByRole("muscle").length + Math.floor(S.rep / 5) + Math.floor((S.fear || 0) / 5); }
 function crewByRole(role){ return S.crew.filter(function(c){ return c.role === role && c.injured <= 0; }); }
 function heatWord(){ if (S.heat < 25) return "Cold"; if (S.heat < 50) return "Warm"; if (S.heat < 75) return "Hot"; return "BLAZING"; }
 function rankName(){ return RANKS[S.rank - 1].name; }
@@ -203,7 +206,8 @@ function newCampaign(){
   var uncName = pick(UNC_NAMES); usedNames[uncName] = 1;
   S = {
     mode:"title", sel:0, day:1, rank:1, cash:500, debt:2500, owed:[], // owed: {to, amt, due, tier}
-    stash:startingStash(), heat:10, rep:30, loc:0, activeSpot:0,
+    stash:startingStash(), heat:10, rep:30, fear:10, loc:0, activeSpot:0,
+    supLocked:{}, dealerNerves:0, pendingKill:null, robTarget:null, robFrom:"", robList:[],
     spots:LOCATIONS.map(function(L, i){ return { loc:i, owner:"open", posture:"street", fortified:false, moveDays:0, moveRunner:false, lastTake:0, flowMult:1 }; }),
     crew:[], guns:0, rivals:[], dealers:[], prices:[], cityNote:"",
     assets:{}, payrollCop:false, copName:"", tipoffDays:0, lawyerUsed:false,
@@ -237,7 +241,14 @@ function saveGame(){
 }
 function loadGame(){
   var s = loadJSON("kingpin_campaign_v1", null);
-  if (s && !s.over){ S = s; usedNames = {}; return true; }
+  if (s && !s.over){
+    S = s; usedNames = {};
+    if (S.fear === undefined) S.fear = 10; // KP-3 fields for older saves
+    if (!S.supLocked) S.supLocked = {};
+    if (S.dealerNerves === undefined) S.dealerNerves = 0;
+    if (S.pendingKill === undefined) S.pendingKill = null;
+    return true;
+  }
   return false;
 }
 
@@ -286,7 +297,7 @@ function genBuyers(){
   var spot = S.spots[S.activeSpot], L = LOCATIONS[S.activeSpot];
   var repMult = 0.5 + S.rep / 100;
   var heatMult = S.heat >= 75 ? 0.6 : (S.heat >= 50 ? 0.8 : 1);
-  var count = Math.round(ri(L.flow[0], L.flow[1]) * repMult * heatMult * spot.flowMult);
+  var count = Math.round(ri(L.flow[0], L.flow[1]) * repMult * heatMult * spot.flowMult * (S.fear >= 70 ? 0.85 : 1)); // a feared corner scares off the softer customers
   if (S.rank === 1) count = Math.max(1, Math.round(count * 0.65));
   if (S.uncPressure) count = Math.max(1, Math.round(count * 0.5));
   if (S.preacherActive && (S.activeSpot === 3 || S.activeSpot === 4)) count += 1;
@@ -294,9 +305,9 @@ function genBuyers(){
   if (S.onFire) count += 1;
   count = clamp(count, 1, 7);
   var types = [
-    { t:"Fiend", w:35, offer:1.10, rep:1 }, { t:"Regular", w:35, offer:rf(1.0, 1.15), rep:1 },
-    { t:"College Kid", w:12, offer:1.00, rep:1 }, { t:"Soldier", w:10, offer:1.15, rep:2 },
-    { t:"Whale", w:8, offer:1.25, rep:3 }
+    { t:"Fiend", w:35, offer:1.15, rep:1 }, { t:"Regular", w:35, offer:rf(1.2, 1.4), rep:1 },
+    { t:"College Kid", w:12, offer:1.25, rep:1 }, { t:"Soldier", w:10, offer:1.30, rep:2 },
+    { t:"Whale", w:8, offer:1.50, rep:3 }
   ];
   var out = [];
   for (var i = 0; i < count; i++){
@@ -371,7 +382,7 @@ function overnightSales(){
       var pid = order[i]; var can = Math.min(S.stash[pid], demand - sold);
       if (can <= 0) continue;
       S.stash[pid] -= can; sold += can;
-      gross += can * S.prices[sp.loc][pid] * priceMult;
+      gross += can * S.prices[sp.loc][pid] * priceMult * 1.15; // overnight buyers pay retail, over the market quote
     }
     var cut = runner ? Math.round(gross * 0.15) : 0;
     var net = Math.round(gross) - cut;
@@ -471,8 +482,9 @@ function nightResolution(){
     }
   }
   S.crew.forEach(function(c){ if (c.injured > 0) c.injured--; });
+  if (S.fear >= 60 && Math.random() < 0.3) lines.push("😱 Your name is doing rounds — respect on the street, and talk that reaches the wrong ears. (Heat +1 nightly while Fear runs hot)");
   // 3. interest + front deadlines
-  if (S.debt > 0){ S.debt += 75; if (S.day % 3 === 0) lines.push("Big Unc's tab grew $75 in interest. It stands at " + money(S.debt) + "."); }
+  if (S.debt > 0){ S.debt += 50; if (S.day % 3 === 0) lines.push("Big Unc's tab grew $50 in interest. It stands at " + money(S.debt) + "."); }
   S.owed = S.owed.filter(function(o){
     if (S.day > o.due && !o.late){ o.late = true; o.amt = Math.round(o.amt * 1.25); S.rep = clamp(S.rep - 5, 0, 100); S.trust[o.tier] = clamp((S.trust[o.tier] || 20) - 20, 0, 100); lines.push("⚠️ You're LATE to " + o.to + " — the tab jumped 25% to " + money(o.amt) + ". Your name took a hit."); }
     return true;
@@ -485,7 +497,11 @@ function nightResolution(){
       var o = d.owes; var roll = Math.random() * 100;
       var def = d.reliability === "Solid" ? 3 : (d.reliability === "Average" ? 8 : 18);
       if (S.slidePenalty) def += S.slidePenalty;
+      if (S.dealerNerves > 0) def += 4; // you turned on one of their own — everybody's nervous
+      def -= Math.floor((S.fear || 0) / 8); // feared plugs get paid
+      if (S.fearDays > 0) def = Math.round(def / 2);
       if (d.onTimeFronts >= 3) def = Math.round(def / 2);
+      def = Math.max(1, def);
       if (roll < def){ d.owes.overdue = true; lines.push("📒 " + d.name + " was due " + money(o.amt) + " — nothing. It's in the Book now."); }
       else if (roll < def + (d.reliability === "Solid" ? 10 : (d.reliability === "Average" ? 25 : 40))){
         d.owes.due = S.day + ri(1, 3); lines.push(d.name + " is short on the day — asked for a couple more days on " + money(o.amt) + ".");
@@ -591,14 +607,13 @@ function hitSpot(r, li){
   var winP = clamp(55 + (mine - theirs) * 1.2, 10, 92);
   S.heat = clamp(S.heat + 15, 0, 100);
   if (Math.random() * 100 < winP){
-    S.spots[li].owner = "you"; r.spots = r.spots.filter(function(x){ return x !== li; }); S.stats.spotsEver++;
     r.strength = Math.max(10, Math.round(r.strength * 0.7));
     var L = LOCATIONS[li]; var lootVal = Math.round(((L.flow[0] + L.flow[1]) / 2) * 49 * 3 * rf(0.4, 0.7));
-    var cashPart = Math.round(lootVal / 2); S.cash += cashPart;
+    var cashPart = Math.round(lootVal / 2);
     var hp = pick(L.hot); var units = Math.floor((lootVal / 2) / S.prices[li][hp]);
-    S.stash[hp] += units;
-    if (!r.spots.length) r.status = "cold";
-    return "💥 YOU TOOK " + L.short.toUpperCase() + ". Their people scattered. Loot: " + money(cashPart) + " cash + " + units + prod(hp).unit + " of " + prod(hp).name + " out of their stash. The " + r.gang + " are reeling.";
+    // The hit works — but their lieutenant is on his knees, and the spot isn't yours until you decide what happens to him.
+    S.pendingKill = { name:r.leader + "'s lieutenant", role:r.gang + " · holding " + L.short, from:"war", after:"rival", gangIdx:S.rivals.indexOf(r), spotLi:li, cash:cashPart, prodId:hp, units:units, dealerId:null };
+    return null;
   }
   var lost = 0; PRODUCTS.forEach(function(p){ var l = Math.floor(S.stash[p.id] * 0.30); S.stash[p.id] -= l; lost += l; });
   var hurt = null;
@@ -644,16 +659,186 @@ function collectSelf(d){
 }
 function sendMuscle(d){
   S.majorUsed++; S.heat = clamp(S.heat + 5, 0, 100);
-  var amt = d.owes.amt; var got = Math.round(amt * 0.6);
+  var amt = d.owes.amt; var got = Math.round(amt * Math.min(0.9, 0.6 + (S.fear || 0) / 400)); // feared plugs collect more
   d.loyalty = clamp(d.loyalty - 15, 0, 100); S.slidePenalty = 0; S.fearDays = 14;
   if (Math.random() < 0.15){ d.active = false; d.owes = null; return "Your muscle went by... and " + d.name + " was GONE. Packed, phone off, territory empty. The " + money(amt) + " tab dies with his reputation. Word travels anyway — nobody else wants to be next. (Heat +5)"; }
   S.cash += got; S.stats.earned += got; d.owes = null;
-  return "Your muscle collected " + money(got) + " of the " + money(amt) + ". " + d.name + " pays his respects through gritted teeth. Every other dealer in the city heard about it by dinner — funny how on-time everybody's about to be. (Heat +5)";
+  var tail = "Your muscle collected " + money(got) + " of the " + money(amt) + ". " + d.name + " pays his respects through gritted teeth. Every other dealer in the city heard about it by dinner — funny how on-time everybody's about to be. (Heat +5)";
+  if (amt - got >= 200 && Math.random() < 0.5){
+    S.pendingKill = { name:d.name, role:"Your dealer · " + LOCATIONS[d.territory].short, from:"collect", after:"book", gangIdx:null, spotLi:-1, cash:amt - got, prodId:null, units:0, dealerId:d.id };
+    return tail + " Then your phone buzzes: 'He's on his knees, boss. The rest is buried in his stash. Say the word — or don't.'";
+  }
+  return tail;
 }
 function letSlide(d){
   S.slidePenalty = (S.slidePenalty || 0) + 4;
   if (S.rep >= 60){ d.loyalty = clamp(d.loyalty + 5, 0, 100); return "You let it slide — and the room reads it as a king's mercy. 'He ain't hurting. That's real boss energy.' " + d.name + " owes you more than money now."; }
   return "You let it slide. The room reads it different at your level: soft. Other dealers' next payments just got shakier. The Book remembers.";
+}
+
+// ================= THE KILL CHOICE =================
+// A man is on his knees and the streets are watching: finish him (fear,
+// heat, everything he has) or let him walk (he tells the story for you).
+function resolveKill(killIt){
+  var pk = S.pendingKill; if (!pk){ go("empire"); return; }
+  S.pendingKill = null;
+  var rival = (pk.gangIdx !== null && pk.gangIdx !== undefined && pk.gangIdx >= 0) ? S.rivals[pk.gangIdx] : null;
+  var text = "";
+  if (killIt){
+    S.fear = clamp(S.fear + (pk.from === "collect" ? 15 : 12), 0, 100);
+    S.heat = clamp(S.heat + (pk.from === "war" ? 10 : 8), 0, 100);
+    S.rep = clamp(S.rep - 4, 0, 100);
+    if (pk.cash){ S.cash += pk.cash; S.stats.earned += pk.cash; }
+    if (pk.prodId && pk.units) S.stash[pk.prodId] += pk.units;
+    if (pk.from === "war" && pk.spotLi >= 0){
+      S.spots[pk.spotLi].owner = "you"; S.stats.spotsEver++;
+      if (rival){ rival.spots = rival.spots.filter(function(x){ return x !== pk.spotLi; }); if (!rival.spots.length) rival.status = "cold"; }
+      text = "☠️ You finish him in front of his own people — and " + LOCATIONS[pk.spotLi].short + " changes hands before the block even exhales. Loot: " + money(pk.cash) + (pk.units ? " + " + pk.units + prod(pk.prodId).unit + " of " + prod(pk.prodId).name : "") + ". The city just learned your name a new way. (Fear up, Heat up)";
+    } else if (pk.from === "collect"){
+      var d = S.dealers.find(function(x){ return x.id === pk.dealerId; });
+      if (d){ d.active = false; d.owes = null; }
+      text = "☠️ By dinner the story's everywhere: " + pk.name + " didn't pay, and now he's a story other dealers tell. The rest of his tab — " + money(pk.cash) + " — comes out of his stash. Nobody's payment is late next week. Nobody's. (Fear up, Heat up)";
+    } else {
+      text = "☠️ You finish him. Everything he had is yours: " + money(pk.cash) + (pk.units ? " + " + pk.units + prod(pk.prodId).unit + " of " + prod(pk.prodId).name : "") + ". Word travels the way it travels. (Fear up, Heat up)";
+    }
+  } else {
+    S.fear = clamp(S.fear + 5, 0, 100); S.rep = clamp(S.rep + 3, 0, 100);
+    if (pk.from === "war"){
+      var half = Math.round((pk.cash || 0) / 2); S.cash += half; S.stats.earned += half;
+      if (rival) rival.strength = Math.max(10, Math.round(rival.strength * 0.8));
+      text = "🕊️ You let him walk — bleeding, shaking, ALIVE to tell it. He pays " + money(half) + " for his life and carries the story home: you could have, and didn't. " + (rival ? "The " + rival.gang + " is shook to its bones." : "") + " The spot stays theirs — for now. (Fear up, Rep up)";
+    } else if (pk.from === "collect"){
+      var half2 = Math.round((pk.cash || 0) / 2); S.cash += half2; S.stats.earned += half2;
+      var d2 = S.dealers.find(function(x){ return x.id === pk.dealerId; });
+      if (d2) d2.loyalty = clamp(d2.loyalty - 10, 0, 100);
+      text = "🕊️ You let him keep breathing — and half the rest, " + money(half2) + ", comes out of him before he crawls home. Mercy from a man who didn't have to show any? That story works for you too. (Fear up, Rep up)";
+    } else {
+      if (pk.cash){ S.cash += pk.cash; S.stats.earned += pk.cash; }
+      text = "🕊️ You take his money and let him keep his life — and his product. He'll tell everybody exactly how close he came. That story is worth more than the extra weight. (Fear up, Rep up)";
+    }
+  }
+  msg(text, pk.after || "empire");
+}
+
+// ================= STICK-UPS =================
+// Rob people: a nerve mini-game. A white marker sweeps the bar — pinch in
+// the gold for a clean take. Iron and muscle widen the window.
+var robAnimToken = 0;
+function robZoneW(kind){
+  var base = { fiend:30, civilian:22, whale:20, runner:15, soldier:16, plug:11 }[kind] || 20;
+  return Math.min(42, base + S.guns * 3 + crewByRole("muscle").length * 3);
+}
+function makeRobTarget(kind){
+  if (kind === "fiend") return { kind:kind, name:genName(), role:"Fiend · scratching, desperate", trait:pick(TRAITS), cash:ri(15, 70), prodId:null, units:0, gangIdx:null };
+  if (kind === "civilian") return { kind:kind, name:genName(), role:pick(["Nurse on her break", "Dude counting his tips", "Woman with a fresh paycheck", "Student with loan money in his sock"]), trait:pick(TRAITS), cash:ri(40, 180), prodId:null, units:0, gangIdx:null };
+  var rv = pick(S.rivals.filter(function(r){ return r.status !== "dead"; }));
+  var p = pick(PRODUCTS);
+  return { kind:"runner", name:genName(), role:"Runner · " + (rv ? rv.gang : "independent"), trait:pick(TRAITS), cash:ri(120, 450), prodId:p.id, units:ri(8, 35), gangIdx: rv ? S.rivals.indexOf(rv) : null };
+}
+function startRob(t, from){
+  S.robTarget = t; S.robFrom = from;
+  S.robZone = { c:ri(28, 72), w:robZoneW(t.kind) };
+  S.robStart = Date.now(); S.robPos = 0;
+  go("robplay");
+}
+function robPosNow(){
+  var t = (Date.now() - (S.robStart || 0)) % 1600;
+  var p = t < 800 ? t / 800 : (1600 - t) / 800;
+  return Math.round(p * 1000) / 10;
+}
+function startRobAnim(){
+  var token = ++robAnimToken;
+  function frame(){
+    if (token !== robAnimToken || !S || S.mode !== "robplay") return;
+    var el = document.getElementById("robmark");
+    S.robPos = robPosNow();
+    if (el && el.style) el.style.left = S.robPos + "%";
+    if (typeof requestAnimationFrame === "function") requestAnimationFrame(frame);
+  }
+  if (typeof requestAnimationFrame === "function") requestAnimationFrame(frame);
+}
+function strikeRob(){
+  if (!S.robTarget){ go("empire"); return; }
+  var dist = Math.abs(robPosNow() - S.robZone.c);
+  resolveRob(dist <= S.robZone.w / 2 ? "clean" : (dist <= S.robZone.w / 2 + 9 ? "messy" : "fail"));
+}
+function robTake(cash, prodId, units){
+  if (cash){ S.cash += cash; S.stats.earned += cash; }
+  if (prodId && units) S.stash[prodId] += units;
+  HOF.robs = (HOF.robs || 0) + 1; saveHOF();
+}
+function resolveRob(q){
+  var t = S.robTarget; S.robTarget = null;
+  var after = S.robFrom === "spot" ? "customers" : "empire";
+  if (S.robFrom === "spot" && q !== "clean"){
+    S.rep = clamp(S.rep - 3, 0, 100);
+    if (Math.random() < 0.35) S.buyers = S.buyers.slice(0, S.buyerIdx); // word travels — the rest scatter
+  }
+  if (t.kind === "plug"){ resolveRobPlug(t, q); return; }
+  if (t.kind === "fiend" || t.kind === "civilian" || t.kind === "whale"){
+    if (q === "clean"){
+      robTake(t.cash, null, 0);
+      S.heat = clamp(S.heat + (t.kind === "fiend" ? 2 : 4), 0, 100);
+      S.rep = clamp(S.rep - (t.kind === "fiend" ? 2 : 3), 0, 100);
+      msg("🦹 Clean. In and out before his heart even speeds up — " + money(t.cash) + " and gone. This is the gritty part of the business nobody puts on a shirt.", after);
+    } else if (q === "messy"){
+      robTake(t.cash, null, 0);
+      var wit = Math.random() < 0.35;
+      S.heat = clamp(S.heat + 9 + (wit ? 6 : 0), 0, 100);
+      msg("🦹 Messy. You got the " + money(t.cash) + " but it was loud enough to wake the block." + (wit ? " And somebody was watching from a window. (Heat +15)" : " (Heat +9)"), after);
+    } else {
+      S.heat = clamp(S.heat + (t.kind === "fiend" ? 5 : 8), 0, 100);
+      msg("He bolted before you could close — nothing but noise and a story somebody else tells. (Heat up)", after);
+    }
+    return;
+  }
+  // armed targets: runners and soldiers fight back
+  if (q === "clean"){
+    robTake(t.cash, t.prodId, t.units);
+    S.heat = clamp(S.heat + 4, 0, 100); S.fear = clamp(S.fear + 2, 0, 100);
+    if (t.gangIdx !== null && t.gangIdx !== undefined && t.gangIdx >= 0){ var rv = S.rivals[t.gangIdx]; if (rv && rv.status === "cold") rv.status = "war"; }
+    msg("🦹 TEXTBOOK. He's facedown counting pavement cracks while you walk with " + money(t.cash) + (t.units ? " + " + t.units + prod(t.prodId).unit + " of " + prod(t.prodId).name : "") + ". Robbing a runner is a declaration, though — his people will know. (Heat +4, Fear +2)", after);
+  } else if (q === "messy"){
+    robTake(t.cash, null, 0);
+    S.heat = clamp(S.heat + 8, 0, 100);
+    msg("🦹 You got his cash — " + money(t.cash) + " — but it was LOUD, hands everywhere, and his product scattered in the scramble. (Heat +8)", after);
+  } else {
+    var power = S.guns * 2 + crewByRole("muscle").length * 2 + ri(0, 6);
+    if (power >= ri(2, 9)){
+      S.pendingKill = { name:t.name, role:t.role, from:"rob", after:after, gangIdx:(t.gangIdx !== undefined ? t.gangIdx : null), spotLi:-1, cash:t.cash, prodId:t.prodId, units:t.units, dealerId:null };
+      go("killchoice");
+    } else {
+      var lostC = Math.min(S.cash, ri(150, 400)); S.cash -= lostC;
+      S.heat = clamp(S.heat + 8, 0, 100);
+      msg("He was ready. It goes hands, then worse — you come up " + money(lostC) + " lighter between what he took and what the stitches cost. The block hears HIS version first. (Heat +8)", after);
+    }
+  }
+}
+function resolveRobPlug(t, q){
+  S.supLocked[t.tier] = true; S.metToday[t.tier] = 1;
+  var sup = SUPPLIERS[t.tier - 1];
+  if (q === "clean"){
+    robTake(t.cash, t.prodId, t.units);
+    S.heat = clamp(S.heat + 12, 0, 100); S.fear = clamp(S.fear + 10, 0, 100); S.rep = clamp(S.rep - 6, 0, 100);
+    if (t.tier === 2 && S.debt > 0) S.retaliation = true;
+    msg("🦹 YOU ROBBED THE PLUG. " + t.name + " never saw it coming — " + money(t.cash) + " + " + t.units + prod(t.prodId).unit + " of " + prod(t.prodId).name + " walk out with you. That bridge is BURNED: " + sup.title + " is done with you forever. The story alone is worth money in rooms you'll never enter. (Fear +10, Heat +12)" + (t.tier === 2 && S.debt > 0 ? " And Unc's people will come settle their feelings tonight." : ""), "empire");
+  } else if (q === "messy"){
+    var halfP = Math.round(t.cash / 2);
+    robTake(halfP, null, 0);
+    S.heat = clamp(S.heat + 18, 0, 100); S.fear = clamp(S.fear + 6, 0, 100);
+    msg("🦹 Half a score — " + money(halfP) + " — and a scene nobody forgets. " + sup.title + " is closed to you forever. (Heat +18, Fear +6)", "empire");
+  } else {
+    var lostP = Math.min(S.cash, ri(200, 600)); S.cash -= lostP;
+    S.heat = clamp(S.heat + 10, 0, 100); S.fear = clamp(S.fear - 3, 0, 100);
+    msg("His people were ready. You leave " + money(lostP) + " lighter and lucky to leave at all — and " + sup.title + " will never sit with you again. Some doors you close yourself. (Heat +10)", "empire");
+  }
+}
+function robBuyer(){
+  var b = S.buyers[S.buyerIdx]; if (!b) return;
+  var kind = b.type === "Whale" ? "whale" : (b.type === "Soldier" ? "soldier" : (b.type === "Fiend" ? "fiend" : "civilian"));
+  var t = { kind:kind, name:b.name, role:b.type + " · came to your spot to buy", trait:b.trait, cash:Math.round(b.offer * b.want) + ri(0, 50), prodId:null, units:0, gangIdx:null };
+  S.buyerIdx++; // he ain't buying anything now
+  startRob(t, "spot");
 }
 
 // ================= RANK CHECK =================
@@ -735,7 +920,7 @@ function hud(){
   if (!S || S.mode === "title") return "";
   return '<div class="hud"><span>💰 <b>' + money(S.cash) + '</b>' + (totalDebt() > 0 ? ' · owes <b>' + money(totalDebt()) + '</b>' : '') + '</span>' +
     '<span>🔥 ' + S.heat + ' ' + heatWord() + '</span><span>📅 Day ' + S.day + '</span><span>' + rankName() + '</span></div>' +
-    '<div class="goal">Chapter goal: ' + RANKS[S.rank - 1].goal + ' · Net worth ' + money(netWorth()) + ' · Rep ' + S.rep + (S.onFire ? ' · 🔥 ON FIRE' : '') + '</div>';
+    '<div class="goal">Chapter goal: ' + RANKS[S.rank - 1].goal + ' · Net worth ' + money(netWorth()) + ' · Rep ' + S.rep + ' · 😱 Fear ' + S.fear + (S.onFire ? ' · 🔥 ON FIRE' : '') + '</div>';
 }
 var uiSel = 0;
 function curSel(){ return S ? (S.sel || 0) : uiSel; }
@@ -773,6 +958,8 @@ function beginDay(){
   if (S.marketEvent){ S.marketEvent.days--; if (S.marketEvent.days <= 0) S.marketEvent = null; }
   S.rivals.forEach(function(r){ if (r.weakDays > 0) r.weakDays--; });
   if (S.fearDays > 0) S.fearDays--;
+  if (S.dealerNerves > 0) S.dealerNerves--;
+  if (S.fear >= 60) S.heat = clamp(S.heat + 1, 0, 100); // a feared name draws talk — and talk draws heat
   if (S.debt <= 0) S.uncPressure = false;
   S.lastMsg = "";
   go("morning");
@@ -794,6 +981,7 @@ function finishCampaign(){
 // ================= PAINT: SCREENS =================
 function paint(){
   if (!stage) stage = document.getElementById("stage");
+  robAnimToken++;
   var h = "";
   var m = S ? S.mode : "title";
   if (m === "title"){
@@ -805,14 +993,14 @@ function paint(){
     opts.push({ label: S ? "🆕 New campaign" : "🆕 Start — Day 1 on Murchison Rd", fn:function(){
       if (S && !S.over && !S.confirmNew){ S.confirmNew = true; S.sel = 0; paint(); return; }
       newCampaign();
-      S.report = ["Morning, nobody. You're a lil thug with $500, a corner on Murchison Rd, the last of a lost front in your pocket (20g weed, 10 percs) — and a $2,500 problem named " + S.uncName + ".", "The tab grows $75 a day. Chapter 1 is simple: pay Big Unc and become somebody."];
+      S.report = ["Morning, nobody. You're a lil thug with $500, a corner on Murchison Rd, the last of a lost front in your pocket (20g weed, 10 percs) — and a $2,500 problem named " + S.uncName + ".", "The tab grows $50 a day. Chapter 1 is simple: pay Big Unc and become somebody."];
       beginDay();
     } });
     if (S && !S.over && S.confirmNew) opts.push({ label:"↩️ Keep my current campaign", fn:function(){ S.confirmNew = false; paint(); } });
     opts.push({ label:"❓ How it works", fn:function(){ go("howto"); } });
     opts.push({ label:"🏆 Hall of Fame", fn:function(){ go("hof"); } });
     setOpts(opts);
-    h += '<div class="small center" style="margin-top:10px">Build KP-2 · A campaign saves itself — close it, come back, it\'s still your corner.</div>';
+    h += '<div class="small center" style="margin-top:10px">Build KP-3 · A campaign saves itself — close it, come back, it\'s still your corner.</div>';
   }
   else if (m === "howto"){
     h += '<div class="kicker">How it works</div><h2>The day runs like this</h2>' +
@@ -828,6 +1016,7 @@ function paint(){
       '<div class="row"><span>Peak net worth</span><b>' + money(HOF.mostCash) + '</b></div>' +
       '<div class="row"><span>Fastest Big Unc payoff</span><b>' + (HOF.fastestDebt ? HOF.fastestDebt + " days" : "—") + '</b></div>' +
       '<div class="row"><span>Spots ever held</span><b>' + HOF.spotsEver + '</b></div>' +
+      '<div class="row"><span>Stick-ups pulled</span><b>' + (HOF.robs || 0) + '</b></div>' +
       '<div class="row"><span>Times you became The Source</span><b>' + HOF.wins + '</b></div>';
     setOpts([{ label:"↩️ Back", fn:function(){ go("title"); } }]);
   }
@@ -864,6 +1053,38 @@ function paint(){
     h += hud() + '<div class="card"><div class="ask">' + S.msgText + '</div></div>';
     setOpts([{ label:"Continue", fn:function(){ var n = S.msgNext; if (n === "chain"){ afterRaidStep(); } else go(n); } }]);
   }
+  else if (m === "rob"){
+    h += hud() + '<div class="kickred">🦹 Stick-Up</div><div class="body">One name. One moment. Your iron and your muscle widen the window — a fiend is easy money, a runner is a war with a wallet.</div>';
+    (S.robList || []).forEach(function(t){ h += personCard(t, 'Looks like he\'s holding ≈ <b>' + money(t.cash) + '</b>' + (t.units ? ' + product' : '') + ' · Window: ' + (robZoneW(t.kind) >= 28 ? "wide" : (robZoneW(t.kind) >= 19 ? "fair" : "tight — he might be strapped"))); });
+    var ropts4 = (S.robList || []).map(function(t){ return { label:"🦹 " + t.name + " — " + t.role.split("·")[0].trim(), fn:function(){
+      if (S.majorUsed >= majorCap()){ msg("No major moves left today.", "rob"); return; }
+      S.majorUsed++; startRob(t, "empire");
+    } }; });
+    ropts4.push({ label:"↩️ Back", fn:function(){ go("empire"); } });
+    setOpts(ropts4);
+  }
+  else if (m === "robplay"){
+    var rt = S.robTarget;
+    if (!rt){ go("empire"); stage.innerHTML = h + menuHTML(); bindMenu(); fitToLens(); saveGame(); return; }
+    h += hud() + '<div class="kickred">🦹 The moment</div>' + personCard(rt, 'Holding ≈ <b>' + money(rt.cash) + '</b>' + (rt.units ? ' + ' + rt.units + prod(rt.prodId).unit + ' ' + prod(rt.prodId).name : '')) +
+      '<div class="robtrack"><div class="robzone" style="left:' + (S.robZone.c - S.robZone.w / 2) + '%;width:' + S.robZone.w + '%"></div><div class="robmark" id="robmark" style="left:0%"></div></div>' +
+      '<div class="body center">Pinch when the white marker crosses the <b class="gold">GOLD</b>. Dead center is clean. The edges get messy. Outside — he makes HIS move.</div>';
+    setOpts([{ label:"🦹 MOVE — pinch in the gold", fn:function(){ strikeRob(); } }]);
+  }
+  else if (m === "killchoice"){
+    var pk2 = S.pendingKill;
+    if (!pk2){ go("empire"); stage.innerHTML = h + menuHTML(); bindMenu(); fitToLens(); saveGame(); return; }
+    h += hud() + '<div class="kickred">☠️ The moment</div>' +
+      personCard({ name:pk2.name, role:pk2.role || "", trait:"On his knees. Breathing hard. Waiting on your word." },
+        pk2.from === "war" ? LOCATIONS[pk2.spotLi].short + " is decided right here — his life, or the spot and everything in it." :
+        pk2.from === "collect" ? "He owes " + money(pk2.cash) + " more, buried in his stash. Your muscle is looking at you." :
+        "His cash" + (pk2.units ? " and his product" : "") + " are on the table either way. The question is what walks away.") +
+      '<div class="body">This is the choice the streets remember. Fear pays — dealers on time, rivals thinking twice. But bodies bring heat, and even the block flinches.</div>';
+    setOpts([
+      { label:"☠️ Finish him — take everything", fn:function(){ resolveKill(true); } },
+      { label:"🕊️ Let him walk — he'll tell them why", fn:function(){ resolveKill(false); } }
+    ]);
+  }
   else if (m === "event"){
     var ev = S.pendingEvent;
     h += hud() + '<div class="kicker">The streets provide</div><h2>' + ev.title + '</h2><div class="card"><div class="ask">' + ev.text + '</div></div>';
@@ -875,6 +1096,7 @@ function paint(){
   }
   else if (m === "customers"){
     var b = S.buyers[S.buyerIdx];
+    if (!b){ S.mode = "postup"; S.sel = 0; paint(); return; } // robbery scatter / last buyer handled — move on
     h += hud() + '<div class="kicker">🧍 Your spot — ' + LOCATIONS[S.activeSpot].name + ' · customer ' + (S.buyerIdx + 1) + ' of ' + S.buyers.length + '</div>';
     if (S.lastMsg) h += '<div class="note">' + S.lastMsg + '</div>';
     if (b){
@@ -885,6 +1107,7 @@ function paint(){
       if (have >= b.want) copts.push({ label:"✅ Serve him — " + money(b.offer * b.want), fn:function(){ serveBuyer(true); } });
       else if (have > 0) copts.push({ label:"🟡 Serve what you got (" + Math.floor(have) + prod(b.prod).unit + ") — " + money(b.offer * Math.floor(have)), fn:function(){ serveBuyer(false); } });
       else copts.push({ label:"❌ You ain't holding any", fn:function(){ serveBuyer(true); } });
+      copts.push({ label:"🦹 Rob him instead", fn:function(){ robBuyer(); } });
       copts.push({ label:"🚪 Send him off", fn:function(){ sendOffBuyer(); } });
       setOpts(copts);
     }
@@ -893,7 +1116,7 @@ function paint(){
     var sp = S.spots[S.activeSpot];
     h += hud() + '<div class="kicker">📦 Post-Up — ' + LOCATIONS[S.activeSpot].name + ' tonight</div>';
     if (S.lastMsg) h += '<div class="note">' + S.lastMsg + '</div>';
-    h += '<div class="body">Your spot sells overnight from your stash' + (S.crew.some(function(c){ return c.role === "runner" && c.spot === S.activeSpot; }) ? ' — your runner works it at full strength' : ' — no runner here, so it earns light (30%)') + '. Set the posture:</div>';
+    h += '<div class="body">Your spot sells overnight from your stash' + (S.crew.some(function(c){ return c.role === "runner" && c.spot === S.activeSpot; }) ? ' — your runner works it at full strength' : ' — no runner here, so it earns 85% at this spot, 30% at your others') + '. Set the posture:</div>';
     setOpts([
       { label:"⚖️ Street price — steady, rep grows" + (sp.posture === "street" ? " ✓" : ""), fn:function(){ sp.posture = "street"; go("travel"); } },
       { label:"🔥 Move it fast — −20% price, +40% volume" + (sp.posture === "fast" ? " ✓" : ""), fn:function(){ sp.posture = "fast"; go("travel"); } },
@@ -946,7 +1169,9 @@ function paint(){
     var tp = prod(S.trade.prod); var price = S.prices[S.loc][tp.id];
     h += hud() + '<div class="kicker">' + (S.trade.side === "buy" ? "🛒 Buying" : "💵 Selling") + ' — ' + LOCATIONS[S.loc].name + '</div>' +
       '<div class="card"><div class="ask">' + tp.name + ' at ' + money(price) + '/' + tp.unit + ' (street base ' + money(tp.base) + ')</div>' +
-      '<div class="small">You hold ' + S.stash[tp.id] + tp.unit + ' · Cash ' + money(S.cash) + ' · Stash room ' + Math.max(0, Math.round(capacity() - stashUnits())) + ' units. Bulk buys discount per unit.</div></div>';
+      '<div class="small">You hold ' + S.stash[tp.id] + tp.unit + ' · Cash ' + money(S.cash) + ' · Stash room ' + Math.max(0, Math.round(capacity() - stashUnits())) + ' units. Bulk buys discount per unit.</div>' +
+      (S.trade.side === "buy" && price > tp.base * 1.15 ? '<div class="small" style="color:#e8b4b8">⚠️ This spot is DEAR for ' + tp.name + ' — you\'re paying over street. Your customers pay retail, but the real margin is buying CHEAP (or from Unc) and selling DEAR.</div>' : '') +
+      (S.trade.side === "sell" && price < tp.base * 0.9 ? '<div class="small" style="color:#e8b4b8">⚠️ This spot is CHEAP for ' + tp.name + ' — dumping here pays under street. Your spot\'s customers pay more than this.</div>' : '') + '</div>';
     var aopts = [{ label: S.trade.side === "buy" ? "⇄ Switch to SELL" : "⇄ Switch to BUY", fn:function(){ S.trade.side = S.trade.side === "buy" ? "sell" : "buy"; paint(); } }];
     tp.tiers.forEach(function(units, ti){
       if (S.trade.side === "buy"){
@@ -981,6 +1206,7 @@ function paint(){
       { label:"🔫 Arsenal — " + GUNS[S.guns].name, fn:function(){ go("arsenal"); } },
       { label:"🏦 Assets & upgrades", fn:function(){ go("assets"); } },
       { label:"⚔️ War Room", fn:function(){ go("warroom"); } },
+      { label:"🦹 Stick-Up — rob somebody (major)", fn:function(){ S.robList = [makeRobTarget("fiend"), makeRobTarget("civilian"), makeRobTarget("runner")]; go("rob"); } },
       { label:"📒 The Book — who owes who", fn:function(){ go("book"); } }
     ];
     if (S.rank >= 6) eopts.push({ label:"📞 Host your dealers" + (S.hostToday.length ? " — " + S.hostToday.length + " waiting" : ""), fn:function(){ go("host"); } });
@@ -992,9 +1218,11 @@ function paint(){
     h += hud() + '<div class="kicker">🤝 Distributors</div><div class="body small">Bigger tiers, better prices — if you\'ve got the rank and the minimum. One meeting per tier per day.</div>';
     var tiopts = SUPPLIERS.map(function(sup){
       var locked = S.rank < sup.unlockRank;
+      var burned = !!S.supLocked[sup.tier];
       var done = S.metToday[sup.tier];
       var extra = sup.tier === 2 && S.debt > 0 ? " · you owe him " + money(S.debt) : "";
-      return { label:(locked ? "🔒 " : "") + sup.title + " — prices ×" + sup.mult + ", min " + money(sup.min) + extra + (done ? " · done today" : ""), fn:function(){
+      return { label:(burned ? "☠️ " : (locked ? "🔒 " : "")) + sup.title + " — prices ×" + sup.mult + ", min " + money(sup.min) + extra + (burned ? " · BURNED — you robbed him" : (done ? " · done today" : "")), fn:function(){
+        if (burned){ msg("☠️ You robbed " + sup.title + ". That bridge is burned — he won't sit with you again, and his people have your face memorized.", "tiers"); return; }
         if (locked){ msg("That door opens at rank " + sup.unlockRank + " (" + RANKS[sup.unlockRank - 1].name + ").", "tiers"); return; }
         if (done){ msg("He's handled business with you today. Tomorrow.", "tiers"); return; }
         openMeeting(sup.tier);
@@ -1032,12 +1260,16 @@ function paint(){
       msg("It's on the books: " + money(amt) + " due day " + (S.day + sup2.frontDays) + ". The weight is yours. So is the clock.", "empire");
     } });
     if (mt.tier === 2 && S.debt > 0) vgopts.push({ label:"💵 Pay on your tab — " + money(S.debt) + " standing", fn:function(){ go("paydebt"); } });
+    if (!S.supLocked[mt.tier]) vgopts.push({ label:"🦹 Turn on him — rob the plug", fn:function(){
+      var tcash = [0, ri(300, 700), ri(800, 1600), ri(1800, 3500), ri(4000, 8000)][mt.tier];
+      startRob({ kind:"plug", name:mt.name, role:sup2.title, trait:mt.line, tier:mt.tier, cash:tcash, prodId:mt.prodId, units:Math.round(mt.units * 1.5), gangIdx:null }, "plug");
+    } });
     vgopts.push({ label:"🚪 Walk", fn:function(){ msg(pick(["'Come back when your money's posture right.'", "'Weight don't wait.' He turns back to his phone.", "'No hard feelings. Business is a door, not a wall.'"]), "empire"); } });
     setOpts(vgopts);
   }
   else if (m === "paydebt"){
     h += hud() + personCard({ name:S.uncName, role:"Big Unc — the tab", trait:"Fair but immovable. His money has a memory like an elephant and a temper like a landlord." },
-      'Standing tab: <b>' + money(S.debt) + '</b> · growing $75 a day · Cash: ' + money(S.cash));
+      'Standing tab: <b>' + money(S.debt) + '</b> · growing $50 a day · Cash: ' + money(S.cash));
     var pdopts = [500, 1000].filter(function(a){ return a < S.debt; }).map(function(a){ return { label:"Pay " + money(a), fn:function(){ payDebt(a); } }; });
     pdopts.push({ label:"💵 Pay it ALL — " + money(S.debt), fn:function(){ payDebt(S.debt); } });
     pdopts.push({ label:"↩️ Back", fn:function(){ go("meeting"); } });
@@ -1205,10 +1437,26 @@ function paint(){
             if (S.majorUsed >= majorCap()){ msg("No major moves left today.", "rival"); return; }
             var res = hitSpot(r2, li);
             if (S.over){ finishCampaign(); go("over"); return; }
+            if (S.pendingKill){ go("killchoice"); return; }
             msg(res, "rival");
           } });
         });
         ropts3.push({ label:"🕊️ Sue for peace", fn:function(){ msg(suePeace(r2), "rival"); } });
+        if (S.rank >= 4 && r2.spots.length <= 1 && r2.status !== "dead") ropts3.push({ label:"☠️ End " + r2.leader + " — finish the " + r2.gang + " (major)", fn:function(){
+          if (S.majorUsed >= majorCap()){ msg("No major moves left today.", "rival"); return; }
+          S.majorUsed++; S.heat = clamp(S.heat + 15, 0, 100);
+          var winP2 = clamp(50 + (warPower() - effStrength(r2)) * 1.2, 15, 90);
+          if (Math.random() * 100 < winP2){
+            var loot2 = ri(1500, 4000); S.cash += loot2; S.stats.earned += loot2;
+            r2.spots.forEach(function(li){ S.spots[li].owner = "open"; });
+            r2.spots = []; r2.status = "dead"; S.fear = clamp(S.fear + 20, 0, 100); S.rep = clamp(S.rep - 5, 0, 100);
+            msg("☠️ It's done — quiet and final. " + r2.leader + " is gone, the " + r2.gang + " scatter by morning, and their spots sit open for the taking. You came up " + money(loot2) + " off the table. The whole 910 felt that. (Fear +20, Heat +15)", "warroom");
+          } else {
+            var lost2 = 0; PRODUCTS.forEach(function(p){ var l = Math.floor(S.stash[p.id] * 0.3); S.stash[p.id] -= l; lost2 += l; });
+            S.fear = clamp(S.fear - 5, 0, 100);
+            msg("It went wrong — he was ready for you. Your people barely got you out, " + lost2 + " units gone in the scramble, and now he's coming for YOU with a story to tell. (Heat +15)", "rival");
+          }
+        } });
       }
       if (S.rank >= 3) ropts3.push({ label:"🥷 Raid their stash — $500 (major)", fn:function(){
         if (S.majorUsed >= majorCap()){ msg("No major moves left today.", "rival"); return; }
@@ -1292,6 +1540,17 @@ function paint(){
       finishDealer();
       msg("You front " + dd.name + " " + hw.units + prod(hw.prodId).unit + " of " + prod(hw.prodId).name + ". " + money(dd.owes.amt) + " due day " + dd.owes.due + ". It's in the Book — same book Unc kept on you.", S.hostToday.length ? "host" : "empire");
     } });
+    dopts.push({ label:"🦹 Turn on him — take his product & cash", fn:function(){
+      var room = Math.max(0, Math.floor(capacity() - stashUnits()));
+      var seize = Math.min(room, Math.round(hw.value * 0.8 / prod(hw.prodId).base));
+      var cashGrab = ri(150, 500);
+      if (seize > 0) S.stash[hw.prodId] += seize;
+      S.cash += cashGrab; S.stats.earned += cashGrab;
+      dd.active = false; dd.owes = null;
+      S.fear = clamp(S.fear + 8, 0, 100); S.rep = clamp(S.rep - 3, 0, 100); S.dealerNerves = 7;
+      finishDealer();
+      msg("🦹 You turned on your own dealer. " + dd.name + " came to do business and left with nothing — you took " + money(cashGrab) + (seize > 0 ? " + " + seize + prod(hw.prodId).unit + " of " + prod(hw.prodId).name + " off his hands" : "") + ". The money's real. So is the message: everybody who eats off you just got nervous. (Fear +8)", S.hostToday.length ? "host" : "empire");
+    } });
     if (dd.loyalty >= 60 && !dd.exclusive && S.exclusiveList.length < (S.rank >= 7 ? 3 : 2)) dopts.push({ label:"🏆 Offer exclusive supply (daily money)", fn:function(){
       var daily = Math.round(((LOCATIONS[dd.territory].flow[0] + LOCATIONS[dd.territory].flow[1]) / 2) * 49 * 0.18);
       S.exclusiveList.push({ dealerId:dd.id, daily:daily, fronted:daily * 3 });
@@ -1303,7 +1562,7 @@ function paint(){
   }
   else if (m === "book"){
     h += hud() + '<div class="kicker">📒 The Book</div>';
-    h += '<div class="book">' + (S.debt > 0 ? S.uncName + " — " + money(S.debt) + " — due since before Day 1. Growing $75 a day." : '<span class="struck">' + S.uncName + ' — $2,500 — PAID IN FULL</span> ✓ The line stays. Let it remind everybody.') + '</div>';
+    h += '<div class="book">' + (S.debt > 0 ? S.uncName + " — " + money(S.debt) + " — due since before Day 1. Growing $50 a day." : '<span class="struck">' + S.uncName + ' — $2,500 — PAID IN FULL</span> ✓ The line stays. Let it remind everybody.') + '</div>';
     S.owed.forEach(function(o){ h += '<div class="book">' + o.to + ' — ' + money(o.amt) + ' — due day ' + o.due + (o.late ? ' · <span class="red">LATE</span>' : '') + '</div>'; });
     var bkDealers = S.dealers.filter(function(d){ return d.owes; });
     bkDealers.forEach(function(d){ h += '<div class="book">' + d.name + ' owes YOU — ' + money(d.owes.amt) + ' — due day ' + d.owes.due + (d.owes.overdue ? ' · <span class="red">OVERDUE</span>' : '') + '</div>'; });
@@ -1333,7 +1592,7 @@ function paint(){
     var copts2 = [];
     if (due){
       copts2.push({ label:"🚶 Collect it yourself (major move)", fn:function(){ if (S.majorUsed >= majorCap()){ msg("No major moves left today.", "collect"); return; } msg(collectSelf(cd), "book"); } });
-      copts2.push({ label:"💪 Send muscle (major move)", fn:function(){ if (S.majorUsed >= majorCap()){ msg("No major moves left today.", "collect"); return; } if (!crewByRole("muscle").length){ msg("No muscle standing to send.", "collect"); return; } msg(sendMuscle(cd), "book"); } });
+      copts2.push({ label:"💪 Send muscle (major move)", fn:function(){ if (S.majorUsed >= majorCap()){ msg("No major moves left today.", "collect"); return; } if (!crewByRole("muscle").length){ msg("No muscle standing to send.", "collect"); return; } var res3 = sendMuscle(cd); if (S.pendingKill){ go("killchoice"); return; } msg(res3, "book"); } });
       copts2.push({ label:"🕊️ Let it slide", fn:function(){ msg(letSlide(cd), "book"); } });
     } else {
       h += '<div class="body">Not due yet. The Book is patient — until day ' + cd.owes.due + '.</div>';
@@ -1391,6 +1650,7 @@ function paint(){
   stage.innerHTML = h + menuHTML();
   bindMenu();
   fitToLens();
+  if (S && S.mode === "robplay") startRobAnim();
   saveGame();
 }
 

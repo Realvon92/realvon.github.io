@@ -49,10 +49,9 @@
 <body>
 <div id="stage"></div>
 <script>
-// KINGPIN 910 v2 — complete new build for the Ray-Ban Display.
-// Von's brief: real graphics + animated fights, rob ANYONE, ruthlessness
-// rewarded, endgame = total plug monopoly. KP-3 economy numbers frozen.
-// Build KP2-1.
+// KINGPIN 910 v2 — Von IS the plug from minute one. Hold the throne:
+// lieutenants + goons guard him, dealers cop from him, rival plugs and
+// snakes test him. Rob/kill anyone. Build KP2-2.
 
 // ================= UTILITIES =================
 function ri(a, b){ return a + Math.floor(Math.random() * (b - a + 1)); }
@@ -98,7 +97,7 @@ var RANKS = [
  { name:"Block Captain",     goal:"Hold 2 spots · Net worth $15,000",        crewCap:4,  spotCap:2 },
  { name:"Shot Caller",       goal:"Hold 3 spots · Net worth $40,000",        crewCap:6,  spotCap:3 },
  { name:"Kingpin",           goal:"Hold 4 spots · Net worth $100,000",       crewCap:8,  spotCap:4 },
- { name:"The Plug",          goal:"3+ dealers · City Control 60% · NW $250,000", crewCap:10, spotCap:6 },
+ { name:"The Plug",          goal:"Hold the throne: rival plugs gone/absorbed · Control 100% held 5 days", crewCap:14, spotCap:8 },
  { name:"The Source of the 910", goal:"WIN: City Control 100% held 5 days · NW $500,000", crewCap:12, spotCap:8 }
 ];
 
@@ -162,7 +161,7 @@ function netWorth(){
 }
 function crewByRole(role){ return S.crew.filter(function(c){ return c.role === role && c.injured <= 0; }); }
 function heatWord(){ if (S.heat < 25) return "Cold"; if (S.heat < 50) return "Warm"; if (S.heat < 75) return "Hot"; return "BLAZING"; }
-function rankName(){ return RANKS[S.rank - 1].name; }
+function rankName(){ return "THE PLUG"; }
 function fearTier(){
   var f = S.fear;
   if (f >= 90) return "The Boogeyman";
@@ -172,7 +171,7 @@ function fearTier(){
   return "Unknown";
 }
 function vonMaxHp(){ return 100 + 15 * (S.rank - 1); }
-function dealerCap(){ return S.rank >= 7 ? 10 : (S.rank >= 6 ? 6 : 2); }
+function dealerCap(){ return 10; }
 function activeDealers(){ return S.dealers.filter(function(d){ return d.active; }); }
 
 // City Control: (spots owned + exclusive-run spots + indies resolved) / 14
@@ -206,64 +205,121 @@ function newCampaign(){
   usedNames = {};
   var uncName = pick(UNC_NAMES); usedNames[uncName] = 1;
   S = {
-    mode:"title", sel:0, day:1, rank:1, cash:500, debt:2500, owed:[],
-    stash:startingStash(), heat:10, rep:30, fear:10, loc:0, activeSpot:0,
-    vonHp:100, wanted:0, lastViolenceDay:0, exampleDays:0, fearFlags:{},
+    v:2, mode:"intro", sel:0, day:1, rank:6, cash:1000000, debt:0, owed:[],
+    stash:{ weed:500, percs:400, crack:200, meth:150, coke:300, heroin:100 },
+    heat:45, rep:65, fear:55, loc:0, activeSpot:0,
+    vonHp:175, wanted:0, lastViolenceDay:0, exampleDays:0, fearFlags:{},
     supLocked:{}, dealerNerves:0, fearDays:0, robMem:{},
     spots:LOCATIONS.map(function(L, i){ return { loc:i, owner:"open", posture:"street", fortified:false, moveDays:0, lastTake:0, flowMult:1 }; }),
-    crew:[], guns:0, rivals:[], dealers:[], indies:[], prices:[], cityNote:"",
-    assets:{}, payrollCop:false, copName:"", tipoffDays:0, lawyerUsed:false,
-    trust:{ 2:20, 3:30, 4:20 }, metToday:{}, majorUsed:0, traveled:false,
-    buyers:[], buyerIdx:0, serveStreak:0, onFire:false, profitStreak:0, lastNW:-3500,
-    hostToday:[], pendingRaid:null, pendingEvent:null, report:[], eventSeen:{},
-    uncName:uncName, uncPaid:false, daysAtTop:0, raidsSuffered:0, over:false, won:false,
-    endCause:"", wholesale:"fair", stats:{ earned:0, spotsEver:1, peakNW:0, robs:0, kills:0, fights:0 },
+    crew:[], guns:4, rivals:[], dealers:[], indies:[], prices:[], cityNote:"",
+    assets:{ phone:true, safe:true, duffle:true, trunk:true, stashHouse:true, truck:true, lawyer:true, front:true, armored:true },
+    frontSpot:1, payrollCop:true, copName:"Officer Daniels", tipoffDays:0, lawyerUsed:false,
+    trust:{ 1:40, 2:60, 3:55, 4:50 }, metToday:{}, majorUsed:0, traveled:false,
+    buyers:[], buyerIdx:0, serveStreak:0, onFire:false, profitStreak:0, lastNW:0,
+    hostToday:[], pendingRaid:null, pendingEvent:null, pendingBetrayal:null, pendingTakeover:null, pendingCoup:null, pendingAmbush:null,
+    report:[], eventSeen:{}, tells:[], caseMeter:30, rollLight:false, bribeDay:0, turnedIds:[],
+    uncName:uncName, uncPaid:true, daysAtTop:0, raidsSuffered:0, over:false, won:false,
+    endCause:"", wholesale:"going", stats:{ earned:0, spotsEver:5, peakNW:0, robs:0, kills:0, fights:0, jobs:0, betrayals:0 },
     rumor:"", nameFlags:{}, exclusiveList:[], retaliation:false, warTarget:null,
-    frontCutoff:false, copOffered:false, preacherActive:false, firstSendoff:false,
-    sourceState:"none", sourceTax:false, ownPipeline:0, // 0 none, 1 killed source (x0.52), 2 spared (x0.45)
-    callOrder:null, dealerCalls:[], controlDays:0, freePlay:false,
-    t3Name:null, marketEvent:null, lastMsg:"", closedSpot:null, afterMarket:"empire"
+    frontCutoff:false, copOffered:true, preacherActive:false, firstSendoff:true,
+    sourceState:"none", sourceTax:false, ownPipeline:0,
+    callOrder:null, dealerCalls:[], controlDays:0, freePlay:false, controlCache:57,
+    t3Name:null, marketEvent:null, lastMsg:"", closedSpot:null, afterMarket:"empire", slidePenalty:0
   };
-  S.spots[0].owner = "you";
-  var defs = [ { spots:[1,6], str:55 }, { spots:[2,5], str:45 }, { spots:[4], str:35 } ];
+  // Von already holds 5 of 8 spots. Two rival plugs hold the rest; a third
+  // street plug holds no corner but supplies punks and indies.
+  [0,1,2,3,4].forEach(function(li){ S.spots[li].owner = "you"; });
+  var rivalDefs = [
+    { spots:[5,6], str:72, title:"Rival Plug" },
+    { spots:[7], str:60, title:"Rival Plug" },
+    { spots:[], str:54, title:"Street Plug" }
+  ];
   var gangPool = GANGS.slice();
-  defs.forEach(function(d, i){
+  rivalDefs.forEach(function(d, i){
     var gi = ri(0, gangPool.length - 1); var gang = gangPool.splice(gi, 1)[0];
     var leader = genName();
-    S.rivals.push({ id:i, gang:gang, leader:leader, trait:pick(TRAITS), strength:d.str + ri(-6, 6),
-      temper:pick(["Calculator","Hothead","Ghost"]), status:"cold", spots:d.spots.slice(), art:BOSS_ART[i], weakDays:0 });
+    S.rivals.push({ id:i, gang:gang, leader:leader, trait:pick(TRAITS), strength:d.str + ri(-5, 5),
+      temper:pick(["Calculator","Hothead","Ghost"]), status:"cold", spots:d.spots.slice(), art:BOSS_ART[i], weakDays:0,
+      title:d.title, tribute:0 });
     d.spots.forEach(function(li){ S.spots[li].owner = "rival" + i; });
   });
-  // 6 independent dealers, one per non-start area (locs 1..6; Outskirts shares Ramsey's man pool)
+  // 6 independent dealers: 2 already cop from Von, 1 taxed, 3 independent
+  // (one secretly copping from the street plug).
   var indieLocs = [1, 2, 3, 4, 5, 6];
+  var indieStatus = ["his","taxed","independent","independent","independent","independent"];
   indieLocs.forEach(function(li, i){
     var rel = Math.random();
     S.indies.push({ id:"ind" + i, name:genName(), trait:pick(TRAITS), loc:li,
       specialty:pick(["weed","coke","coke","percs","heroin","meth"]),
       reliability: rel < 0.4 ? "Solid" : (rel < 0.8 ? "Average" : "Shaky"),
-      status:"independent", tribute:0, tributeDue:0, respawnDay:0, loyalty:50 });
+      status:indieStatus[i], tribute:0, tributeDue:0, respawnDay:0,
+      loyalty: indieStatus[i] === "his" ? ri(60, 75) : indieStatus[i] === "taxed" ? ri(40, 55) : ri(30, 50),
+      plot:0, secretPlug: i === 2 ? 2 : -1 });
+    if (indieStatus[i] === "taxed"){ S.indies[i].tribute = tributeFor(S.indies[i]); S.indies[i].tributeDue = 5; }
   });
+  // 5 dealers already copping from Von; one exclusive on Cross Creek.
+  var dealerTerr = [0, 1, 2, 3, 6];
+  var dealerLoy = [72, 63, 56, 47, 67];
+  dealerTerr.forEach(function(terr, i){
+    var d = genDealer();
+    d.territory = terr; d.loyalty = dealerLoy[i]; d.known = true; d.ordersDone = ri(6, 20);
+    d.cycleDay = [1,1,2,3,2][i]; d.plot = 0; d.skim = 0;
+    S.dealers.push(d);
+  });
+  S.dealers[1].owes = { amt:6000, due:2, overdue:false };
+  S.dealers[3].owes = { amt:9000, due:3, overdue:false };
+  S.exclusiveList.push({ dealerId:S.dealers[4].id, daily:Math.round((LOCATIONS[6].flow[0] + LOCATIONS[6].flow[1]) / 2 * 49 * 0.25), fronted:900 });
+  S.dealers[4].exclusive = true;
+  S.hostToday = [S.dealers[0], S.dealers[1]];
+  // The team: 3 named lieutenants (one snake), 4 goons, runner/lookout/driver.
+  function addCrew(role, loyalty, wage, extra){
+    var c = { id:"c" + ri(10000, 99999) + S.crew.length, name:genName(), role:role, trait:pick(TRAITS),
+      wage:wage, loyalty:loyalty, spot:-1, injured:0, hp:ROLE_INFO[role].hp, maxHp:ROLE_INFO[role].hp,
+      unpaid:0, plot:0, standing:50, ambition:30, busy:false, jobDay:0 };
+    if (extra) for (var k in extra) c[k] = extra[k];
+    S.crew.push(c); return c;
+  }
+  addCrew("lieutenant", 79, 1200, { standing:65, ambition:35, trait:"Solid since day one. Would take a bullet and ask who sent it." });
+  addCrew("lieutenant", 64, 1100, { standing:55, ambition:55, trait:"Hungry. Respects you — and studies you." });
+  addCrew("lieutenant", 43, 1000, { standing:48, ambition:72, trait:"Smiles too much. Counts your money when he thinks you ain't looking." });
+  for (var g = 0; g < 5; g++) addCrew("goon", ri(55, 72), 500);
+  var runner = addCrew("runner", 66, 400); runner.spot = 1;
+  var lookout = addCrew("lookout", 62, 500); lookout.spot = 0;
+  addCrew("driver", 70, 600);
   genPrices();
+  S.report = ["👑 Day 1. You are the plug. Dealers are already calling, tribute is already moving, and three rival plugs are already plotting."];
+  S.lastNW = netWorth(); S.stats.peakNW = S.lastNW;
+  S.controlCache = cityControl();
   HOF.campaigns++; saveHOF();
   saveGame();
 }
+
 function saveGame(){
-  if (!S || !S.spots || S.spots.length !== 8) return; // never save the title shell over a campaign
+  if (!S || !S.spots || S.spots.length !== 8 || S.v !== 2) return;
+  // NEVER persist meta screens: title/howto/hof/intro must not overwrite the
+  // campaign's resume mode (the KP2-1 stuck-Continue bug).
+  if (["title","howto","hof","intro"].indexOf(S.mode) >= 0) return;
   if (S.over && !S.freePlay){ try{ localStorage.removeItem("kingpin2_campaign_v1"); }catch(e){} return; }
-  var keep = {};
-  for (var k in S){ if (k !== "buyers" || true) keep[k] = S[k]; }
+  var keep = JSON.parse(JSON.stringify(S)); // plain data only; functions dropped
+  keep.hostToday = (S.hostToday || []).map(function(d){ return d.id; });
+  if (keep.pendingEvent) delete keep.pendingEvent.choices; // rebuilt from id on render
+  keep.controlCache = cityControl();
   saveJSON("kingpin2_campaign_v1", keep);
 }
+
+var RESUME_MODES = ["morning","empire","streets","host","indies","territory","crew","warroom","book","market","tiers","arsenal","assets","delegate","tells"];
 function loadGame(){
   var s = loadJSON("kingpin2_campaign_v1", null);
-  if (s && !s.over){
-    S = s; usedNames = {};
-    if (S.mode === "fight" || S.mode === "killchoice") S.mode = "empire"; // never resume mid-fight
-    if (S.hostToday) S.hostToday = S.hostToday.map(function(d){ return S.dealers.find(function(x){ return x.id === d.id; }); }).filter(Boolean);
-    return true;
-  }
-  if (s && s.over && s.freePlay){ S = s; usedNames = {}; if (S.mode === "fight") S.mode = "empire"; return true; }
-  return false;
+  if (!s || s.v !== 2 || !s.spots || s.spots.length !== 8) return false; // KP2-1 saves rejected cleanly
+  if (s.over && !s.freePlay) return false;
+  S = s; usedNames = {};
+  // sanitize: never resume mid-fight or on a meta screen
+  if (RESUME_MODES.indexOf(S.mode) < 0) S.mode = "morning";
+  S.hostToday = (S.hostToday || []).map(function(id){
+    return S.dealers.find(function(x){ return x.id === id || x === id; });
+  }).filter(Boolean);
+  S.tells = S.tells || []; S.turnedIds = S.turnedIds || [];
+  return true;
 }
 
 // ================= PRICES (KP-3, frozen) =================
@@ -295,19 +351,20 @@ function genPrices(){
 
 // ================= PEOPLE GENERATORS =================
 var ROLE_INFO = {
+  lieutenant:{ wage:1100, title:"Lieutenant", blurb:"Your right hand. Guards you, leads jobs, runs dirty work. Standing feeds ambition — watch him.", art:"lieutenant", hp:180, dmg:16 },
+  goon:{ wage:500, title:"Goon", blurb:"Muscle on payroll. Attackers go through him before they touch you.", art:"crew-muscle", hp:120, dmg:10 },
   runner:{ wage:50, title:"Runner", blurb:"Moves product at a spot, keeps 15% of what he sells.", art:"crew-runner", hp:70, dmg:6 },
   lookout:{ wage:75, title:"Lookout", blurb:"Eyes on the block. Warns you before raids land.", art:"crew-lookout", hp:70, dmg:6 },
   muscle:{ wage:100, title:"Muscle", blurb:"Your shadow in a fight. Raids and robbers think twice.", art:"crew-muscle", hp:120, dmg:12 },
   driver:{ wage:125, title:"Driver", blurb:"+1 major move a day. Travel stops half as likely.", art:"crew-driver", hp:70, dmg:6 }
 };
-function genCandidate(){
-  var roles = ["runner","runner","lookout","muscle"];
-  if (S.rank >= 3 && !S.crew.some(function(c){ return c.role === "driver"; })) roles.push("driver");
-  var role = pick(roles);
+function genCandidate(roleWanted){
+  var role = roleWanted || pick(["goon","goon","goon","runner","lookout"]);
   return { id:"c" + ri(1000, 9999) + (Date.now() % 1000), name:genName(), role:role, trait:pick(TRAITS),
     wage:Math.round(ROLE_INFO[role].wage * rf(0.9, 1.2) / 5) * 5, loyalty:ri(50, 70), spot:-1, injured:0,
-    hp:ROLE_INFO[role].hp, maxHp:ROLE_INFO[role].hp, unpaid:0 };
+    hp:ROLE_INFO[role].hp, maxHp:ROLE_INFO[role].hp, unpaid:0, plot:0, standing:ri(35, 55), ambition:ri(25, 60), busy:false, jobDay:0 };
 }
+
 function genBuyers(){
   var spot = S.spots[S.activeSpot], L = LOCATIONS[S.activeSpot];
   var repMult = 0.5 + S.rep / 100;
@@ -347,7 +404,7 @@ function genDealer(){
   var rel = Math.random(); var reliability = rel < 0.4 ? "Solid" : (rel < 0.8 ? "Average" : "Shaky");
   return { id:"d" + ri(1000, 9999) + (Date.now() % 1000), name:genName(), trait:pick(TRAITS), territory:terr,
     specialty:pick(["weed","coke","coke","percs","heroin","meth"]), reliability:reliability, known:false,
-    loyalty:50, cycleDay:S.day + ri(1, 3), owes:null, ordersDone:0, onTimeFronts:0, exclusive:false, active:true };
+    loyalty:50, cycleDay:S.day + ri(1, 3), owes:null, ordersDone:0, onTimeFronts:0, exclusive:false, active:true, plot:0, skim:0 };
 }
 
 // ================= CUSTOMERS =================
@@ -386,7 +443,7 @@ function overnightSales(){
     if (S.closedSpot === sp.loc){ lines.push(LOCATIONS[sp.loc].short + ": product was moved ahead of the raid — no sales, nothing taken."); return; }
     var L = LOCATIONS[sp.loc];
     var runner = S.crew.find(function(c){ return c.role === "runner" && c.spot === sp.loc && c.injured <= 0; });
-    var eff = runner ? 1 : (sp.loc === S.activeSpot ? 0.85 : 0.3);
+    var eff = runner ? 1 : (sp.loc === S.activeSpot ? 0.9 : 0.75); // your corner crews run it
     if (S.assets.front && S.frontSpot === sp.loc) eff *= 1.25;
     var indie = S.indies.find(function(x){ return x.loc === sp.loc && x.status !== "gone"; });
     if (indie && indie.status === "independent") eff *= 0.85;      // competition on your block
@@ -406,7 +463,7 @@ function overnightSales(){
     var net = Math.round(gross) - cut;
     sp.lastTake = net;
     if (net > 0){ S.cash += net; S.stats.earned += net; lines.push(L.short + " moved " + money(net) + (runner ? " (runner kept " + money(cut) + ")" : " (nobody watching — light)") + "."); }
-    else if (demand > 0 && sold === 0){ S.rep = clamp(S.rep - 2, 0, 100); lines.push(L.short + ": buyers came, shelves were empty. Rep −2."); }
+    else if (demand > 0 && sold === 0){ S.rep = clamp(S.rep - 2, 0, 100); lines.push(L.short + ": buyers came, shelves were empty. A plug with no product is a rumor. Rep −2."); }
     if (sp.posture === "tax") S.rep = clamp(S.rep - 1, 0, 100);
     if (sp.posture === "street" && sold > 0) S.rep = clamp(S.rep + 1, 0, 100);
   });
@@ -487,11 +544,19 @@ function travelStopCheck(){
 function nightResolution(){
   var lines = [];
   lines = lines.concat(overnightSales());
+  // corner crews pay tribute up to the plug
+  var trib = 0;
+  heldSpots().forEach(function(sp){
+    if (S.closedSpot === sp.loc) return;
+    var L = LOCATIONS[sp.loc];
+    trib += Math.round((L.flow[0] + L.flow[1]) / 2 * 42 * (sp.posture === "tax" ? 1.3 : sp.posture === "fast" ? 0.8 : 1) * rf(0.9, 1.1));
+  });
+  if (trib > 0){ S.cash += trib; S.stats.earned += trib; lines.push("👑 Corner tribute: " + money(trib) + " from " + heldSpots().length + " spots. MPR runs these blocks — the city pays the plug."); }
   // crew wages
   var wages = 0; S.crew.forEach(function(c){ wages += c.wage; });
-  if (S.payrollCop) wages += 350;
+  if (S.payrollCop) wages += 1000;
   if (wages > 0){
-    if (S.cash >= wages){ S.cash -= wages; S.crew.forEach(function(c){ c.loyalty = clamp(c.loyalty + 2, 0, 100); c.unpaid = 0; }); lines.push("Crew paid: " + money(wages) + (S.payrollCop ? " (incl. your man on the inside, $350)" : "") + "."); }
+    if (S.cash >= wages){ S.cash -= wages; S.crew.forEach(function(c){ c.loyalty = clamp(c.loyalty + 2, 0, 100); c.unpaid = 0; }); lines.push("Crew paid: " + money(wages) + (S.payrollCop ? " (incl. your man on the inside, $1,000)" : "") + "."); }
     else {
       S.crew.forEach(function(c){ c.unpaid = (c.unpaid || 0) + 1; c.loyalty = clamp(c.loyalty - (c.unpaid >= 2 ? 20 : 15), 0, 100); });
       if (S.payrollCop){ S.payrollCop = false; S.heat = clamp(S.heat + 10, 0, 100); lines.push("You missed the payroll cop's money. He's gone — and he took his goodwill with him. (Heat +10)"); }
@@ -531,7 +596,7 @@ function nightResolution(){
       else { S.cash += ind.tribute; S.stats.earned += ind.tribute; lines.push("💵 Tribute from " + ind.name + " (" + LOCATIONS[ind.loc].short + "): " + money(ind.tribute) + ". He pays to breathe on your block."); ind.tributeDue = S.day + 7; ind.tributeLate = false; }
     }
     // Boogeyman: indies come asking to cop
-    if (ind.status === "independent" && S.fear >= 90 && S.rank >= 5 && Math.random() < 0.20){
+    if (ind.status === "independent" && S.fear >= 85 && Math.random() < 0.20){
       ind.status = "his"; convertIndieToDealer(ind);
       lines.push("😱 " + ind.name + " came to YOU. 'I don't want problems. I cop from you now — only you.' " + LOCATIONS[ind.loc].short + " just bent.");
     }
@@ -542,6 +607,14 @@ function nightResolution(){
     if (!d.active) return;
     if (d.owes && S.day >= d.owes.due && (!d.owes.overdue || (S.day - d.owes.due) % 3 === 0)){
       var o = d.owes; var roll = Math.random() * 100;
+      if ((d.plot || 0) >= 60 && Math.random() < 0.6){
+        var skimmed = Math.round(o.amt * rf(0.25, 0.45));
+        S.cash += o.amt - skimmed; S.stats.earned += o.amt - skimmed;
+        d.skim = (d.skim || 0) + skimmed; d.owes = null; d.plot = 30;
+        lines.push("📒 " + d.name + " paid — but the count is light by about " + money(skimmed) + ". Short money is a message.");
+        addTell("skim", d.id, d.name, d.name + "'s payments keep coming up light. Somebody's eating off your plate.");
+        return;
+      }
       var def = d.reliability === "Solid" ? 3 : (d.reliability === "Average" ? 8 : 18);
       if (S.slidePenalty) def += S.slidePenalty;
       if (S.dealerNerves > 0) def += 4;
@@ -559,10 +632,10 @@ function nightResolution(){
         lines.push("📒 " + d.name + " paid his tab — " + money(o.amt) + ". Clean.");
       }
     }
-    if (!d.owes && d.active && S.day >= d.cycleDay && S.rank >= 5 && S.hostToday.indexOf(d) < 0) S.hostToday.push(d);
+    if (!d.owes && d.active && S.day >= d.cycleDay && S.hostToday.indexOf(d) < 0) S.hostToday.push(d);
   });
-  // new dealers arrive at R5+ (v2: one rank earlier)
-  if (S.rank >= 5 && activeDealers().length < dealerCap() && Math.random() < 0.60){
+  // new dealers come asking to cop from the plug
+  if (activeDealers().length < dealerCap() && Math.random() < 0.45){
     var nd = genDealer(); S.dealers.push(nd); if (S.hostToday.indexOf(nd) < 0) S.hostToday.push(nd);
     lines.push("A new dealer wants in: " + nd.name + ", out of " + LOCATIONS[nd.territory].short + ". He'll be by today.");
   }
@@ -598,7 +671,7 @@ function nightResolution(){
   if (S.assets.lawyer) S.heat = clamp(S.heat - 3, 0, 100);
   if (S.payrollCop) S.heat = clamp(S.heat - 5, 0, 100);
   S.heat = clamp(S.heat - 6, 0, 100);
-  if (S.day > 30) S.heat = Math.max(S.heat, Math.min(30, 2 * (S.day - 30)));
+  S.heat = Math.max(S.heat, 25); // everybody knows who the plug is
   if (S.freePlay) S.heat = Math.max(S.heat, 35); // task-force floor in free play
   if (S.tipoffDays > 0) S.tipoffDays--;
   // rival quiet moves + war attacks + retaliation + Boogeyman abandonment
@@ -611,10 +684,19 @@ function nightResolution(){
     }
   }
   S.rivals.forEach(function(r){
-    if (r.status === "war" && Math.random() < 0.35){
-      // night ambush becomes a fight scene next morning via pendingAmbush
-      if (!S.pendingAmbush) S.pendingAmbush = { gangIdx:S.rivals.indexOf(r) };
-      lines.push("🔥 The " + r.gang + " are coming for your spot tonight. Your people are ready — so are you.");
+    if (r.status === "dead" || r.status === "absorbed") return;
+    var eq = 40 + r.spots.length * 16 + S.indies.filter(function(x){ return x.secretPlug === r.id && x.status === "independent"; }).length * 6;
+    r.strength = clamp(r.strength + (r.strength < eq ? 2 : r.strength > eq ? -1 : 0), 5, 92);
+    if (S.indies.some(function(x){ return x.secretPlug === r.id && x.status === "independent"; })) r.strength = Math.min(95, r.strength + 1);
+    var guard = guardPower();
+    var takeP = 0.032 + r.strength / 1500 + (cityControl() >= 85 ? 0.055 : cityControl() >= 80 ? 0.035 : 0) + (r.status === "war" ? 0.10 : 0) - S.fear / 3000 - guard / 9000;
+    if (!S.pendingTakeover && heldSpots().length && Math.random() < Math.max(0.01, takeP)){
+      var targetSpot = pick(heldSpots()).loc;
+      S.pendingTakeover = { rivalIdx:S.rivals.indexOf(r), spot:targetSpot };
+      lines.push("🔥 " + r.leader + " is moving on " + LOCATIONS[targetSpot].short + " tonight. Your people are ready — so are you.");
+    } else if (!S.pendingAmbush && Math.random() < Math.max(0.005, 0.026 + (r.status === "war" ? 0.06 : 0) - guard / 12000)){
+      S.pendingAmbush = { gangIdx:S.rivals.indexOf(r) };
+      lines.push("🔥 Word is " + r.leader + " put money on your head. Hitters are looking for you personally.");
     }
     if (S.fear >= 90 && r.spots.length === 1 && r.status !== "dead" && Math.random() < 0.15){
       var li = r.spots[0]; r.spots = []; S.spots[li].owner = "open"; r.status = "cold";
@@ -627,7 +709,7 @@ function nightResolution(){
   });
   if (S.retaliation){ S.retaliation = false; if (!S.pendingAmbush) S.pendingAmbush = { gangIdx:-1, unc:true }; lines.push("Big Unc's people are coming tonight to settle their feelings. Be ready."); }
   // Source tax demand trigger
-  if (S.sourceState === "none" && cityControl() >= 80 && !S.supLocked[4]){
+  if (S.sourceState === "none" && cityControl() >= 85 && !S.supLocked[4]){
     S.sourceState = "demanded";
     lines.push("📞 A call from Atlanta. The Source has noticed his best customer is becoming the competition. He wants a 20% city tax — or he cuts you off. Answer him from the Empire menu.");
   }
@@ -652,7 +734,7 @@ function nightResolution(){
   }
   // dealer calls at R6+
   S.dealerCalls = [];
-  if (S.rank >= 6 && activeDealers().length){
+  if (activeDealers().length){
     var nCalls = ri(1, 2);
     for (var ci = 0; ci < nCalls; ci++) S.dealerCalls.push(genDealerCall());
   }
@@ -662,14 +744,46 @@ function nightResolution(){
   S.lastNW = nw; S.stats.peakNW = Math.max(S.stats.peakNW, nw);
   // City Control + win tracking
   var ctrl = cityControl();
-  if (ctrl >= 100 && nw >= 500000) S.controlDays++; else if (ctrl < 100) S.controlDays = 0;
-  if (ctrl >= 100) lines.push("👑 CITY CONTROL 100% — every spot, every dealer, every corner runs through you. Hold it " + (5 - S.controlDays) + " more day(s) at $500k+ and the 910 is yours forever.");
+  var rivalsGone = S.rivals.every(function(r){ return r.status === "dead" || r.status === "absorbed"; });
+  if (ctrl >= 100 && rivalsGone) S.controlDays++; else if (ctrl < 100 || !rivalsGone) S.controlDays = 0;
+  if (ctrl >= 100 && rivalsGone) lines.push("👑 CITY CONTROL 100% — every spot, every dealer, every corner runs through you. Hold it " + (5 - S.controlDays) + " more day(s) and you're the Legend of the 910.");
+  else if (ctrl >= 100) lines.push("👑 Every corner runs through you — but a rival plug still breathes. Finish that, hold 5 days, legend status.");
+  // task force case meter
+  if (S.heat >= 85) S.caseMeter = clamp(S.caseMeter + ri(10, 16), 0, 100);
+  else if (S.heat >= 75) S.caseMeter = clamp(S.caseMeter + ri(8, 14), 0, 100);
+  else if (S.heat >= 60) S.caseMeter = clamp(S.caseMeter + 3, 0, 100);
+  else S.caseMeter = clamp(S.caseMeter - 4, 0, 100);
+  if (S.payrollCop) S.caseMeter = clamp(S.caseMeter - 2, 0, 100);
+  if (S.caseMeter >= 50 && S.caseMeter < 75 && S.day % 3 === 0) lines.push("🚔 The task force has a board. Your face is in the middle of it. Case building: " + S.caseMeter + "%.");
+  if (S.caseMeter >= 75 && S.caseMeter < 100) lines.push("🚔 CASE AT " + S.caseMeter + "% — lay low, bribe somebody, or get ready for the door to come off.");
+  if (S.caseMeter >= 100 && !S.over){
+    if (S.assets.lawyer && !S.lawyerUsed){
+      S.lawyerUsed = true; S.caseMeter = 45; S.heat = 40; S.cash = Math.max(0, S.cash - 75000);
+      lines.push("⚖️ They came with a warrant and your lawyer came with a war. $75,000 later you walk. The case resets — for now.");
+    } else if (S.freePlay){
+      S.caseMeter = 50; S.heat = 50; S.cash = Math.max(0, S.cash - 100000);
+      lines.push("🚔 The machine you built bought your freedom again — $100,000 in lawyers and envelopes.");
+    } else {
+      S.over = true; S.endCause = "busted";
+      S.bustLine = "The case was built brick by brick — wiretaps, flipped dealers, your own people's mouths. When the door came off, it was already over.";
+    }
+  }
+  // control collapse = dethroned
+  if (!S.over && !S.freePlay && S.day >= 5 && ctrl < 45) lines.push("⚠️ Control at " + ctrl + "% — dealers are drifting, corners are slipping. Under 30% and the city stops running through you.");
+  if (!S.over && !S.freePlay && S.day >= 5 && ctrl < 30){
+    S.over = true; S.endCause = "dethroned";
+    S.bustLine = "Control collapsed to " + ctrl + "%. The calls stopped coming. Somebody else is the plug now.";
+  }
+  // betrayal plots advance; tells; auto-fire at 100
+  lines = lines.concat(advancePlots());
+  // loyalty drift: fear holds people but breeds resentment; rep feeds loyalty
+  S.crew.forEach(function(c){ if (S.fear >= 80 && c.loyalty < 50) c.loyalty = clamp(c.loyalty - 1, 0, 100); if (S.rep >= 70) c.loyalty = clamp(c.loyalty + 1, 0, 100); c.busy = false; });
+  S.dealers.forEach(function(d){ if (d.active && S.wholesale === "tax") d.loyalty = clamp(d.loyalty - 1, 0, 100); });
   S.spots.forEach(function(sp){ sp.flowMult = 1; });
   S.rivals.forEach(function(r){ if (r.weakDays > 0) r.weakDays--; });
   S.slidePenalty = 0;
   S.report = lines;
-  if (!S.over && !S.freePlay && S.cash < 50 && stashValue() < 100 && S.rank < 6){ S.over = true; S.endCause = "broke"; }
-  if (!S.over && !S.won && S.controlDays >= 5 && nw >= 500000){ S.won = true; }
+  if (!S.over && !S.won && S.controlDays >= 5){ S.won = true; }
   S.day++;
   S.majorUsed = 0; S.traveled = false; S.metToday = {}; S.callOrder = null;
   S.closedSpot = null; S.afterMarket = "empire"; S.truckUsedToday = false;
@@ -814,20 +928,22 @@ function nameTag(x, cx, y, name, hp, maxHp){
 // ================= FIGHT ENGINE =================
 // F is live fight state (not persisted). S.fightCtx holds plain-data resolution info.
 var F = null;
-var SCALE = function(){ return 1 + Math.min(0.60, Math.max(0, (S.day - 14) / 7) * 0.04); };
+var SCALE = function(){ return 1.22 + Math.min(0.60, Math.max(0, (S.day - 10) / 7) * 0.045); };
 
 function partyFighters(){
-  var crew = S.crew.slice().sort(function(a, b){
-    var order = { muscle:0, runner:1, driver:2, lookout:3 };
-    return order[a.role] - order[b.role];
-  }).filter(function(c){ return c.injured <= 0; }).slice(0, 3);
   var party = [{ name:"Von", art:"von", hp:S.vonHp, maxHp:vonMaxHp(), dmg:GUNS[S.guns].dmg, side:"L", isVon:true, h:296 }];
+  if (S.rollLight) return party; // Von's call: exposed, real risk
+  var order = { lieutenant:0, goon:1, muscle:1, runner:2, driver:3, lookout:4 };
+  var crew = S.crew.slice().sort(function(a, b){ return order[a.role] - order[b.role]; })
+    .filter(function(c){ return c.injured <= 0 && !c.busy && S.turnedIds.indexOf(c.id) < 0; }).slice(0, 3);
   crew.forEach(function(c){
+    var dmg = c.role === "lieutenant" ? 16 + 2 * S.guns : (c.role === "goon" || c.role === "muscle") ? 10 + 2 * S.guns : 6 + 2 * S.guns;
     party.push({ name:c.name.split(" ")[0], art:ROLE_INFO[c.role].art, hp:c.hp || c.maxHp, maxHp:c.maxHp,
-      dmg: c.role === "muscle" ? 12 + 4 * S.guns : 6 + 3 * S.guns, side:"L", crewId:c.id, role:c.role, h:252 });
+      dmg:dmg, side:"L", crewId:c.id, role:c.role, h:c.role === "lieutenant" ? 272 : 252 });
   });
   return party;
 }
+
 function enemyFighter(name, art, hp, dmg, nerve, opts){
   opts = opts || {};
   var sc = SCALE();
@@ -866,7 +982,7 @@ function startFight(cfg){
   paint();
   startFightLoop();
 }
-function surrenderPct(nerve){ return clamp(5 + S.fear * 0.9 - (nerve || 0), 0, 90); }
+function surrenderPct(nerve){ return clamp(2 + S.fear * 0.65 - (nerve || 0), 0, 85); }
 function surrenderLine(cfg){
   if (S.fear >= 75) return "He sees your face and his hands go up before you say a word. Terror does the talking.";
   if (S.fear >= 50) return "He does the math — your name against his life — and puts his hands up. Smart man.";
@@ -959,13 +1075,16 @@ function pickTarget(attacker){
     if (f && !f.dead && !f.fled && f.hp > 0) return f;
   }
   if (attacker.side === "R"){
-    // muscle bodyguards Von: 30% of Von-aimed hits land on muscle
-    var von = F.party[0];
-    var muscle = F.party.find(function(p){ return p.role === "muscle" && p.hp > 0; });
-    var tgt = foes.slice().sort(function(a, b){ return a.hp - b.hp; })[0];
-    if (tgt === von && muscle && Math.random() < 0.30) return muscle;
-    if (Math.random() < 0.35) return pick(foes);
-    return tgt;
+    // THE SHIELD: goons first, then lieutenants — Von is untouchable
+    // while his team stands. Only a wiped/absent/flipped team exposes him.
+    var shield = foes.filter(function(p){ return !p.isVon; });
+    if (shield.length){
+      var goonsUp = shield.filter(function(p){ return p.role === "goon" || p.role === "muscle"; });
+      var pool = goonsUp.length ? goonsUp : shield;
+      if (Math.random() < 0.3) return pick(pool);
+      return pool.slice().sort(function(a, b){ return a.hp - b.hp; })[0];
+    }
+    return foes[0]; // Von alone: they can finally touch him
   }
   return foes.slice().sort(function(a, b){ return a.hp - b.hp; })[0];
 }
@@ -991,6 +1110,11 @@ function doAttack(att, opts){
         F.narration = att.name + " lets one off — wide. " + tgt.name + " is still standing.";
       } else {
         tgt.hp = Math.max(0, tgt.hp - dmg);
+        if (heavy && att.side === "R" && !tgt.isVon && F.party[0].hp > 0){
+          var splash = Math.round(dmg * 0.15);
+          F.party[0].hp = Math.max(1, F.party[0].hp - splash); // shield keeps him breathing
+          F.floaters.push({ x:F.party[0].x, y:F.party[0].groundY - F.party[0].h - 6, text:"-" + splash, color:"#ff6b81", t:0, big:false });
+        }
         tgt.flashT = 0.22; tgt.kb = dir * (crit || heavy ? 26 : 14);
         F.floaters.push({ x:tgt.x, y:tgt.groundY - tgt.h - 6, text:"-" + dmg, color:crit ? "#ffd23f" : (tgt.side === "L" ? "#ff6b81" : "#ffffff"), t:0, big:crit || heavy });
         if (crit || heavy) F.shake = 1;
@@ -1115,7 +1239,7 @@ function resolveFight(result, extra){
     if (!p.crewId || p.hp > 0) return;
     var c = S.crew.find(function(cc){ return cc.id === p.crewId; });
     if (!c) return;
-    if ((ctx.type === "warHit" || ctx.type === "endLeader" || bossFight) && Math.random() < 0.25 && result !== "surrender"){
+    if ((ctx.type === "warHit" || ctx.type === "endLeader" || bossFight) && Math.random() < 0.35 && result !== "surrender"){
       S.crew = S.crew.filter(function(cc){ return cc !== c; });
       lines.push("🕊️ " + c.name + " didn't make it. The crew goes quiet. His people get taken care of — that's the rule, and everybody knows you keep it.");
       S.rep = clamp(S.rep + 3, 0, 100);
@@ -1142,11 +1266,21 @@ function resolveFight(result, extra){
     finishResolution(lines, cfg);
     return;
   }
+  if (result === "flee" && ctx.type === "takeover"){
+    S.spots[ctx.spot].owner = "rival" + ctx.rivalIdx;
+    var rvF = S.rivals[ctx.rivalIdx]; if (rvF.spots.indexOf(ctx.spot) < 0) rvF.spots.push(ctx.spot);
+    lines.push("You fall back and live — but " + LOCATIONS[ctx.spot].short + " flies " + rvF.leader + "'s flag tonight.");
+    finishResolution(lines, cfg);
+    return;
+  }
   if (result === "lose"){
-    var vonDead = cfg.bossStarted && F.startedHpFrac < 0.4 && F.party[0].hp <= 0;
-    if (vonDead && !S.freePlay){
+    var teamDown = F.party.filter(function(p){ return !p.isVon && p.hp > 0; }).length === 0;
+    var lethalCtx = ["takeover","coup","ambush","endLeader","sourceBoss","betrayal"].indexOf(ctx.type) >= 0;
+    if (F.party[0].hp <= 0 && lethalCtx && teamDown && !S.freePlay && Math.random() < (F.party.length === 1 ? 0.60 : 0.50)){
       S.over = true; S.endCause = "killed";
-      S.bustLine = "You went in hurt against a boss and the 910 collected. The name stays. The man doesn't.";
+      S.bustLine = ctx.type === "coup" ? "Your own lieutenant opened the door and the hitters walked through it. The throne kills kings who trust snakes." :
+        "They got through your team — and then they got to you. The name stays. The man doesn't.";
+      S.turnedIds = [];
       F = null; S.mode = "over"; paint(); return;
     }
     var bill = Math.min(5000, Math.round(S.cash * 0.10));
@@ -1158,6 +1292,9 @@ function resolveFight(result, extra){
     if (ctx.type === "rob") lines.push(robFailConsequence(ctx));
     if (ctx.type === "ambush") lines.push(ambushLose(ctx));
     if (ctx.type === "resistRaid") lines.push(resistRaidLose(ctx));
+    if (ctx.type === "takeover") lines.push(loseTakeover(ctx));
+    if (ctx.type === "coup") lines.push(loseCoup(ctx));
+    if (ctx.type === "betrayal") lines.push("He got away and the story is already traveling: the plug can be touched. (Fear −5)"), S.fear = clamp(S.fear - 5, 0, 100);
     finishResolution(lines, cfg, "endday");
     return;
   }
@@ -1198,6 +1335,7 @@ function applyWinLoot(cfg, lines, surrender){
 function finishResolution(lines, cfg, forceMode){
   var ctx = cfg.ctx || {};
   F = null;
+  S.turnedIds = [];
   saveGame();
   if (S.over){ S.mode = "over"; paint(); return; }
   S.lastMsg = lines.join(" ");
@@ -1226,6 +1364,11 @@ function killChoice(choice){
     S.stats.kills++; HOF.kills = (HOF.kills || 0) + 1; saveHOF();
     lines.push("😱 You make an EXAMPLE of " + named.name + " — public, unmistakable, unforgettable. For two weeks, every dealer pays on time and every rival thinks twice before standing his ground. (Fear +18, Heat +14, Rep −8)");
     lines = lines.concat(killContext(ctx, cfg, named));
+  } else if (choice === "turn"){
+    S.fear = clamp(S.fear + 4, 0, 100);
+    S.rep = clamp(S.rep + 2, 0, 100);
+    lines.push("🤝 You don't kill " + named.name + " — you TURN him. Money, protection, and a future with MPR. He takes the deal on his knees.");
+    lines = lines.concat(turnContext(ctx, cfg, named));
   } else {
     S.fear = clamp(S.fear + 5, 0, 100);
     S.rep = clamp(S.rep + 3, 0, 100);
@@ -1247,6 +1390,10 @@ function winContext(ctx, cfg){
     case "resistRaid": lines.push(resistRaidWin(ctx)); break;
     case "rob": lines.push(robWinConsequence(ctx)); break;
     case "sourceBoss": lines.push(winSource(ctx, false)); break;
+    case "takeover": lines.push(winTakeover(ctx)); break;
+    case "coup": lines.push(winCoup(ctx, false)); break;
+    case "betrayal": lines.push(winBetrayal(ctx, false)); break;
+    case "rivalTax": lines.push(winRivalTax(ctx)); break;
   }
   return lines.filter(Boolean);
 }
@@ -1259,6 +1406,10 @@ function killContext(ctx, cfg, named){
     case "indieEnd": lines.push(endIndie(ctx)); break;
     case "rob": lines.push(robKillConsequence(ctx)); break;
     case "sourceBoss": lines.push(winSource(ctx, true)); break;
+    case "takeover": lines.push(winTakeover(ctx)); break;
+    case "coup": lines.push(winCoup(ctx, true)); break;
+    case "betrayal": lines.push(winBetrayal(ctx, true)); break;
+    case "rivalTax": lines.push(winEndLeader(ctx)); break;
     default: lines.push(winContext(ctx, cfg).join(" ")); break;
   }
   return lines.filter(Boolean);
@@ -1284,9 +1435,148 @@ function spareContext(ctx, cfg, named){
     }
     case "rob": lines.push(robWinConsequence(ctx)); break;
     case "sourceBoss": lines.push(winSource(ctx, false)); break;
+    case "endLeader": lines.push(absorbRival(ctx)); break;
+    case "takeover": lines.push(winTakeover(ctx)); break;
+    case "coup": lines.push(winCoup(ctx, false)); break;
+    case "betrayal": lines.push(winBetrayal(ctx, false)); break;
+    case "rivalTax": lines.push(winRivalTax(ctx)); break;
     default: lines.push(winContext(ctx, cfg).join(" ")); break;
   }
   return lines.filter(Boolean);
+}
+
+function flipIntoMPR(name, role){
+  if (S.crew.length >= 14) return null;
+  var c = { id:"c" + ri(10000, 99999) + S.crew.length, name:name.indexOf(" ") > 0 ? name : name + " " + pick(TAGS),
+    role:role, trait:"Flipped to MPR. Loyalty is earned daily — or it ain't.",
+    wage:role === "lieutenant" ? 1100 : 500, loyalty:ri(45, 55), spot:-1, injured:0,
+    hp:ROLE_INFO[role].hp, maxHp:ROLE_INFO[role].hp, unpaid:0, plot:12,
+    standing:55, ambition:50, busy:false, jobDay:0, flipped:true };
+  S.crew.push(c);
+  return c;
+}
+function turnContext(ctx, cfg, named){
+  var lines = [];
+  switch (ctx.type){
+    case "endLeader": case "rivalTax":
+      lines.push(absorbRival(ctx));
+      lines.push("He's MPR now — cops from you, answers to you.");
+      break;
+    case "warHit": case "takeover": case "ambush": {
+      var r = S.rivals[ctx.rivalIdx];
+      var c = flipIntoMPR(named.name, "lieutenant");
+      if (r) r.strength = Math.max(5, r.strength - 14);
+      if (ctx.type === "warHit" && ctx.spot != null){
+        S.spots[ctx.spot].owner = "you"; S.stats.spotsEver++;
+        if (r) r.spots = r.spots.filter(function(x){ return x !== ctx.spot; });
+        lines.push("👑 His corner flips with him — " + LOCATIONS[ctx.spot].short + " is MPR territory now.");
+      }
+      lines.push(c ? "⭐ " + c.name + " is an MPR lieutenant now (loyalty " + c.loyalty + " — shaky). " + (r ? r.leader + " just lost his best man. (Rival strength −14)" : "")
+                   : "Team's full — he pays tribute and walks. MPR still wins.");
+      break;
+    }
+    case "coup": case "betrayal": {
+      var person = findPerson(ctx.refId || ctx.crewId);
+      if (person && person.kind === "crew"){
+        person.obj.loyalty = 42; person.obj.plot = 15; person.obj.ambition = clamp((person.obj.ambition || 30) - 25, 0, 100); person.obj.flipped = true;
+        lines.push("He's MPR again — watched, taxed, and on a short leash. Loyalty 42. Earn it or lose him.");
+      } else if (person && person.kind === "dealer"){
+        person.obj.loyalty = 45; person.obj.plot = 10; person.obj.flipped = true;
+        if (person.obj.owes) person.obj.owes.amt = Math.round(person.obj.owes.amt / 2);
+        lines.push(person.obj.name + " stays your dealer — half his tab forgiven, loyalty on probation.");
+      } else if (person && person.kind === "indie"){
+        person.obj.status = "his"; person.obj.secretPlug = -1; person.obj.loyalty = 42; person.obj.plot = 15;
+        convertIndieToDealer(person.obj);
+        lines.push(person.obj.name + " flips to MPR and cops only from you now.");
+      } else lines.push("He's MPR now. Loyalty starts shaky — treat him right or watch him.");
+      break;
+    }
+    case "collect": {
+      var d = S.dealers.find(function(x){ return x.id === ctx.dealerId; });
+      if (d){ d.loyalty = 48; d.plot = 5; if (d.owes) d.owes.amt = Math.round(d.owes.amt / 2); }
+      lines.push("Debt halved, dealer turned loyal — for now. MPR takes care of its own.");
+      break;
+    }
+    case "indieEnd": case "indieTax": case "indieSupply": {
+      var ind = S.indies.find(function(x){ return x.id === ctx.indieId; });
+      if (ind){ ind.status = "his"; ind.secretPlug = -1; ind.loyalty = 42; ind.plot = 15; convertIndieToDealer(ind); }
+      lines.push((ind ? ind.name : "He") + " flips to MPR — your product, your protection, your rules.");
+      break;
+    }
+    case "rob": {
+      if (ctx.kind === "leader"){
+        var rp2 = S.rivals[ctx.rivalIdx];
+        if (rp2 && rp2.strength <= 50) lines.push(absorbRival(ctx));
+        else { if (rp2) rp2.strength = Math.max(5, rp2.strength - 12); lines.push("He bends but ain't absorbed — too strong still. Weaken him, then turn him."); }
+        break;
+      }
+      if (ctx.kind === "indie"){
+        var ind2 = S.indies.find(function(x){ return x.id === ctx.indieId; });
+        if (ind2){ ind2.status = "taxed"; ind2.tribute = tributeFor(ind2); ind2.tributeDue = S.day + 7; ind2.secretPlug = -1; ind2.loyalty = 40; ind2.plot = 20; }
+        lines.push("Robbed, then taxed. He pays MPR tribute now — flip or supply him to make him yours.");
+        break;
+      }
+      if (ctx.kind === "ownDealer" || ctx.kind === "ownCrew"){
+        var p2 = findPerson(ctx.dealerId || ctx.crewId);
+        if (p2){ p2.obj.loyalty = 45; p2.obj.plot = 10; }
+        lines.push("Turned back to MPR — loyalty on probation.");
+        break;
+      }
+      var g = flipIntoMPR(named.name, "goon");
+      lines.push(g ? "💪 " + g.name + " joins MPR as a goon (loyalty " + g.loyalty + "). Yesterday's punk, today's payroll."
+                   : "Team's full — he walks with a story about MPR mercy.");
+      break;
+    }
+    default: lines.push("He's MPR now. Loyalty starts shaky — paid and trusted, he can become solid.");
+  }
+  return lines.filter(Boolean);
+}
+function flipOffer(kind, refId){
+  // standing offer: money + product access + protection (major move)
+  if (majorLeft() <= 0){ S.lastMsg = "No major moves left today. Flipping people takes a sit-down."; paint(); return; }
+  if (kind === "indie"){
+    var ind = S.indies.find(function(x){ return x.id === refId; });
+    if (!ind || ind.status === "his" || ind.status === "gone") return;
+    if (ind.flipDay && S.day - ind.flipDay < 3){ S.lastMsg = ind.name + " already said no this week. Let him sweat."; paint(); return; }
+    if (S.cash < 10000){ S.lastMsg = "Need $10,000 signing money."; paint(); return; }
+    ind.flipDay = S.day; S.majorUsed++;
+    var p = clamp(0.20 + S.fear / 250 - (ind.secretPlug >= 0 ? 0.15 : 0) + (S.rep - 50) / 300, 0.08, 0.8);
+    if (Math.random() < p){
+      S.cash -= 10000;
+      ind.status = "his"; ind.secretPlug = -1; ind.loyalty = ri(38, 50); ind.plot = 20; ind.flipped = true;
+      convertIndieToDealer(ind);
+      S.lastMsg = "🤝 " + ind.name + " flips to MPR for $10,000 and protection. He cops only from you now. Loyalty " + ind.loyalty + " — shaky, earnable.";
+    } else {
+      ind.loyalty = clamp(ind.loyalty - 5, 0, 100); ind.plot = clamp((ind.plot || 0) + 10, 0, 100);
+      S.lastMsg = ind.name + " turns down MPR money. 'I got my own thing.' His thing just got more expensive to keep.";
+    }
+    paint(); return;
+  }
+  if (kind === "lieutenant"){
+    var r = S.rivals[refId];
+    if (!r || r.status === "dead" || r.status === "absorbed") return;
+    if (r.flipDay && S.day - r.flipDay < 3){ S.lastMsg = "His lieutenant already said no this week."; paint(); return; }
+    if (S.cash < 15000){ S.lastMsg = "Need $15,000 signing money."; paint(); return; }
+    r.flipDay = S.day; S.majorUsed++;
+    var p2 = clamp(0.22 + S.fear / 220 - r.strength / 300 + (S.rep - 50) / 300, 0.08, 0.85);
+    if (Math.random() < p2){
+      S.cash -= 15000;
+      var c = flipIntoMPR(r.leader.split(" ")[0] + "'s Lieutenant", "lieutenant");
+      r.strength = Math.max(5, r.strength - 16);
+      var extra = "";
+      if (r.spots.length && Math.random() < 0.5){
+        var li = r.spots[0]; r.spots = r.spots.filter(function(x){ return x !== li; });
+        S.spots[li].owner = "you"; S.stats.spotsEver++;
+        extra = " He brought " + LOCATIONS[li].short + " with him — MPR territory now.";
+      }
+      S.lastMsg = "🤝 " + r.leader + "'s lieutenant flips to MPR for $15,000." + extra + " " + r.leader + " is gutted. (Rival strength −16)";
+      if (!c) S.lastMsg += " Team was full — he runs his corner for MPR instead.";
+    } else {
+      r.strength = Math.min(95, r.strength + 3);
+      S.lastMsg = "His lieutenant spits on the offer and tells " + r.leader + " everything. Loyalty over there just got expensive. (Rival strength +3)";
+    }
+    paint(); return;
+  }
 }
 
 // ---- context outcomes ----
@@ -1313,12 +1603,81 @@ function loseWarHit(ctx){
 }
 function winEndLeader(ctx){
   var r = S.rivals[ctx.rivalIdx];
-  var loot = ri(1500, 4000);
+  var loot = ri(25000, 60000);
   S.cash += loot; S.stats.earned += loot;
-  r.spots.forEach(function(li){ S.spots[li].owner = "open"; });
-  var freed = r.spots.length; r.spots = []; r.status = "dead";
+  var freed = r.spots.length;
+  r.spots.forEach(function(li){ S.spots[li].owner = "you"; S.stats.spotsEver++; });
+  r.spots = []; r.status = "dead";
   S.fear = clamp(S.fear + 14, 0, 100);
-  return "☠️ " + r.leader + " is DONE. The " + r.gang + " scatter — " + freed + " spot(s) sit open for the taking. Looted " + money(loot) + ". The city just got quieter and more yours.";
+  return "☠️ " + r.leader + " is DONE. His " + freed + " spot(s) fly your flag by morning — his people defected before the body cooled. Looted " + money(loot) + ".";
+}
+function absorbRival(ctx){
+  var r = S.rivals[ctx.rivalIdx];
+  var freed = r.spots.length;
+  r.spots.forEach(function(li){ S.spots[li].owner = "you"; S.stats.spotsEver++; });
+  r.spots = []; r.status = "absorbed"; r.tribute = ri(4000, 8000);
+  S.cash += r.tribute; S.stats.earned += r.tribute;
+  S.rep = clamp(S.rep + 4, 0, 100);
+  return "🤝 You spare " + r.leader + " — and absorb him. His " + freed + " spot(s) are yours, he cops from YOU now, and " + money(r.tribute) + " tribute lands today. A rival plug became your dealer.";
+}
+function winRivalTax(ctx){
+  var r = S.rivals[ctx.rivalIdx];
+  r.status = "absorbed"; r.tribute = ri(4000, 8000);
+  var freed = r.spots.length;
+  r.spots.forEach(function(li){ S.spots[li].owner = "you"; S.stats.spotsEver++; });
+  r.spots = [];
+  S.cash += r.tribute; S.stats.earned += r.tribute;
+  S.fear = clamp(S.fear + 8, 0, 100);
+  return "💵 " + r.leader + " bends. His spots are yours, he cops from you, tribute " + money(r.tribute) + " paid. Absorbed — one less plug in the 910.";
+}
+function winTakeover(ctx){
+  var r = S.rivals[ctx.rivalIdx];
+  r.strength = Math.max(5, r.strength - 15);
+  if (r.status === "war") r.status = "cold";
+  var loot = ri(5000, 15000); S.cash += loot; S.stats.earned += loot;
+  return "👑 " + LOCATIONS[ctx.spot].short + " HOLDS. " + r.leader + "'s people broke against your team and left " + money(loot) + " behind. The throne don't wobble.";
+}
+function loseTakeover(ctx){
+  var r = S.rivals[ctx.rivalIdx];
+  S.spots[ctx.spot].owner = "rival" + ctx.rivalIdx;
+  if (r.spots.indexOf(ctx.spot) < 0) r.spots.push(ctx.spot);
+  r.strength = Math.min(95, r.strength + 8);
+  var lost = Math.round(S.cash * 0.03); S.cash = Math.max(0, S.cash - lost);
+  S.fear = clamp(S.fear - 6, 0, 100);
+  return "💥 They took " + LOCATIONS[ctx.spot].short + ". Your team got pushed off your own corner and " + money(lost) + " walked away with them. Control slips — take it back.";
+}
+function winCoup(ctx, killed){
+  var c = S.crew.find(function(x){ return x.id === ctx.crewId; });
+  if (killed){
+    S.crew = S.crew.filter(function(x){ return x.id !== ctx.crewId; });
+    S.crew.forEach(function(x){ x.loyalty = clamp(x.loyalty - 12, 0, 100); });
+    return "☠️ The coup dies with " + (c ? c.name : "him") + ". The rest of the team saw what happens to snakes. Loyalty is shaken — fear holds the line.";
+  }
+  if (c){ c.loyalty = 25; c.plot = 0; c.ambition = clamp(c.ambition - 30, 0, 100); c.hp = Math.round(c.maxHp * 0.5); }
+  S.rep = clamp(S.rep + 3, 0, 100);
+  return "You spare the snake and keep him where you can see him. Everybody knows. Nobody tries it again soon. (Rep +3)";
+}
+function loseCoup(ctx){
+  var c = S.crew.find(function(x){ return x.id === ctx.crewId; });
+  var lost = Math.round(S.cash * 0.08); S.cash = Math.max(0, S.cash - lost);
+  S.crew.forEach(function(x){ x.loyalty = clamp(x.loyalty - 15, 0, 100); });
+  if (c){ c.loyalty = 20; c.plot = 20; c.standing = clamp((c.standing || 50) + 15, 0, 100); }
+  S.fear = clamp(S.fear - 8, 0, 100);
+  return "💥 The coup didn't kill you — your goons held the door — but " + (c ? c.name : "he") + " looted " + money(lost) + " and proved you can be touched. The city is watching now.";
+}
+function winBetrayal(ctx, killed){
+  var person = findPerson(ctx.refId);
+  if (killed){
+    if (person && person.kind === "crew") S.crew = S.crew.filter(function(x){ return x.id !== ctx.refId; });
+    if (person && person.kind === "dealer"){ person.obj.active = false; person.obj.owes = null; }
+    if (person && person.kind === "indie"){ person.obj.status = "gone"; person.obj.respawnDay = S.day + ri(5, 7); person.obj.secretPlug = -1; }
+    S.crew.forEach(function(x){ x.loyalty = clamp(x.loyalty - 8, 0, 100); });
+    S.dealers.forEach(function(d){ if (d.active) d.plot = Math.max(0, (d.plot || 0) - 25); });
+    return "☠️ Betrayal answered in blood. Every snake in the city just recalculated. (Plots cool citywide)";
+  }
+  if (person){ person.obj.loyalty = clamp(person.obj.loyalty - 20, 0, 100); person.obj.plot = 0;
+    if (person.kind === "indie") person.obj.secretPlug = -1; }
+  return "He lives — taxed, watched, and marked. The Book remembers what he did.";
 }
 function winRaidStash(ctx){
   var r = S.rivals[ctx.rivalIdx];
@@ -1406,7 +1765,8 @@ var ROB_MATRIX = {
   indie:      { take:[500,2000],  heat:6,  nerve:35, hp:80,  dmg:10, art:"streetdealer", product:true },
   rivalRunner:{ take:[300,900],   heat:5,  nerve:30, hp:70,  dmg:8,  art:"soldier", product:true },
   lieutenant: { take:[800,2000],  heat:10, nerve:60, hp:220, dmg:18, art:"lieutenant", boss:true, product:true },
-  leader:     { take:[1500,4000], heat:15, nerve:75, hp:320, dmg:24, art:null, boss:true, product:true },
+  leader:     { take:[25000,60000], heat:15, nerve:75, hp:320, dmg:24, art:null, boss:true, product:true },
+  punk:       { take:[300,1500],  heat:3,  nerve:15, hp:55,  dmg:7,  art:"soldier" },
   ownDealer:  { take:[150,500],   heat:4,  nerve:50, hp:80,  dmg:10, art:"hostdealer", product:true },
   ownCrew:    { take:[0,300],     heat:2,  nerve:50, hp:70,  dmg:8,  art:null },
   distributor:{ take:[300,700],   heat:12, nerve:40, hp:80,  dmg:10, art:null, product:true },
@@ -1464,6 +1824,7 @@ function robFaceoff(kind, data){
     case "ownDealer": return name + " backs up. 'I cop from YOU, boss. What is this?' This is the lesson.";
     case "distributor": return "The meeting was supposed to be business. You make it a different kind of business.";
     case "leader": return name + " stands up slow. 'You came to MY house?' You came to take the house.";
+    case "punk": return name + " been talking like the 910 ain't yours. Time to correct the record.";
     case "whale": return "The whale's bodyguard steps in front. Money always hires muscle. Muscle meets muscle.";
     case "fiend": return name + " is shaking — from the drugs or from you. Either way, pockets out.";
     default: return "You step to " + name + ". 'Run it.' The street holds its breath.";
@@ -1478,6 +1839,7 @@ function robWinConsequence(ctx, surrender){
     case "soldier": S.fear = clamp(S.fear + 2, 0, 100); lines.push("Bragg Blvd hears about it by morning. Soldiers respect a man who don't blink. (Fear +2)"); break;
     case "whale": S.fear = clamp(S.fear + 3, 0, 100); S.rep = clamp(S.rep - 3, 0, 100); lines.push("Whale money talks. Half of them stay home this week — the other half pay faster. (Fear +3, Rep −3)"); break;
     case "civilian": S.rep = clamp(S.rep - 3, 0, 100); lines.push("A civilian. The neighborhood saw. Some of them are scared, some are disgusted. (Rep −3)"); break;
+    case "punk": S.fear = clamp(S.fear + 3, 0, 100); lines.push("Street punk handled. The youngins learn who the plug is. (Fear +3)"); break;
     case "indie": {
       S.fear = clamp(S.fear + 3, 0, 100);
       var ind = S.indies.find(function(x){ return x.id === ctx.indieId; });
@@ -1492,6 +1854,7 @@ function robWinConsequence(ctx, surrender){
       break;
     }
     case "lieutenant": S.fear = clamp(S.fear + 6, 0, 100); lines.push("Their lieutenant got touched. The whole gang feels it. (Fear +6)"); break;
+    case "leader": { S.fear = clamp(S.fear + 8, 0, 100); var rp = S.rivals[ctx.rivalIdx]; if (rp) rp.strength = Math.max(5, rp.strength - 12); lines.push("You robbed a rival plug in his own house and let him live to tell it. His strength is cut. (Fear +8)"); break; }
     case "ownDealer": lines.push(turnOnDealer(ctx)); break;
     case "ownCrew": lines.push(robOwnCrew(ctx)); break;
     case "distributor": lines.push(burnDistributor(ctx)); break;
@@ -1564,7 +1927,7 @@ function robOwnCrew(ctx){
   return "He stays. They all stay. But loyalty just became fear, and fear has a shelf life. (Fear +6, crew loyalty −30)";
 }
 function genStickupList(){
-  var kinds = ["civilian","fiend","whale","indie","rivalRunner"];
+  var kinds = ["punk","punk","whale","indie","rivalRunner","civilian"];
   var out = [];
   for (var i = 0; i < 3; i++){
     var kind = pick(kinds);
@@ -1580,7 +1943,7 @@ function genStickupList(){
     }
     var nm = genName();
     var label = kind === "whale" ? "🦹 " + nm + " — whale, bodyguard and all ($800–2,500)" :
-      kind === "fiend" ? "🦹 " + nm + " — fiend, pockets full today ($40–150)" :
+      kind === "punk" ? "🦹 " + nm + " — street punk talking reckless ($300–1,500)" :
       "🦹 " + nm + " — civilian, just got paid ($60–400)";
     out.push({ kind:kind, name:nm, ref:nm, label:label });
   }
@@ -1589,12 +1952,12 @@ function genStickupList(){
 
 // ================= TERRITORY / WAR ACTIONS =================
 function claimSpot(li){
-  S.cash -= 500; S.spots[li].owner = "you"; S.stats.spotsEver++;
-  S.lastMsg = "👑 " + LOCATIONS[li].short + " is yours. $500 for the flag, the rest is on you to hold.";
+  S.cash -= 5000; S.spots[li].owner = "you"; S.stats.spotsEver++;
+  S.lastMsg = "👑 " + LOCATIONS[li].short + " is yours. $5,000 for the flag, the rest is on you to hold.";
   S.mode = "territory"; paint();
 }
 function buySpot(li){
-  var price = LOCATIONS[li].buyout;
+  var price = LOCATIONS[li].buyout * 3;
   var r = rivalOfSpot(li);
   if (S.cash < price){ S.lastMsg = "You need " + money(price) + ". You got " + money(S.cash) + "."; paint(); return; }
   S.cash -= price;
@@ -1604,12 +1967,12 @@ function buySpot(li){
   S.mode = "territory"; paint();
 }
 function startMove(li){
-  S.cash -= 2000; S.spots[li].moveDays = 1;
+  S.cash -= 10000; S.spots[li].moveDays = 1;
   S.lastMsg = "🎭 The Move is on: cheaper product, better treatment, whispers in the right ears. Three days and " + LOCATIONS[li].short + " defects — if nobody stops it.";
   S.mode = "territory"; paint();
 }
 function declareWar(r){
-  var cost = Math.round(2000 + 0.25 * r.spots.reduce(function(a, li){ return a + LOCATIONS[li].buyout; }, 0));
+  var cost = Math.round(10000 + 0.25 * r.spots.reduce(function(a, li){ return a + LOCATIONS[li].buyout * 3; }, 0));
   if (S.cash < cost){ S.lastMsg = "War chest needed: " + money(cost) + ". You got " + money(S.cash) + "."; paint(); return; }
   S.cash -= cost; r.status = "war";
   S.heat = clamp(S.heat + 15, 0, 100);
@@ -1640,18 +2003,19 @@ function endLeader(r){
     title:"End " + r.leader,
     bg:"bg-traphouse",
     enemies:[
-      enemyFighter(r.leader, r.art, 320, 24, 75, { boss:true, named:true }),
-      enemyFighter("Lieutenant", "lieutenant", 180, 16, 60, {}),
-      enemyFighter("Soldier", "soldier", 100, 14, 45, {})
+      enemyFighter(r.leader, r.art, 400, 28, 75, { boss:true, named:true }),
+      enemyFighter("Lieutenant", "lieutenant", 195, 17, 60, {}),
+      enemyFighter("Soldier", "soldier", 115, 15, 45, {}),
+      enemyFighter("Soldier", "soldier", 115, 15, 45, { tint:"#334" })
     ],
-    lootCash:[1500, 4000], nerve:75, canFallBack:false, bossStarted:true,
+    lootCash:[25000, 60000], nerve:75, canFallBack:false, bossStarted:true,
     faceoff:r.leader + " looks up from his table. 'You came yourself.' Yeah. You came yourself." + warn,
     ctx:{ type:"endLeader", rivalIdx:S.rivals.indexOf(r), killChoice:true, returnMode:"warroom" }
   });
 }
 function raidStash(r){
   S.majorUsed++;
-  S.cash = Math.max(0, S.cash - 500);
+  S.cash = Math.max(0, S.cash - 2000);
   S.heat = clamp(S.heat + 10, 0, 100);
   startFight({
     title:"Stash Raid — " + r.gang,
@@ -1667,7 +2031,7 @@ function raidStash(r){
   });
 }
 function suePeace(r){
-  var cost = 3000 + 1500 * r.spots.length;
+  var cost = 15000 + 7500 * r.spots.length;
   if (r.temper === "Hothead" && r.strength > partyPowerWord() / 2){ S.lastMsg = r.leader + " laughs in your face. 'Peace? You losing.' He won't take it while he's winning."; paint(); return; }
   if (S.cash < cost){ S.lastMsg = "Peace costs " + money(cost) + ". You got " + money(S.cash) + "."; paint(); return; }
   S.cash -= cost; r.status = "cold";
@@ -1742,14 +2106,21 @@ function haggle(){
   paint();
 }
 function wholesaleOrder(d){
-  // dealer wants product; posture decides price/acceptance (KP-3 numbers)
-  var units = S.rank >= 7 ? pick([250, 500, 1000, 1000]) : S.rank >= 6 ? pick([100, 250, 500, 1000]) : pick([28, 50, 100, 250]);
-  var p = prod(d.specialty);
+  var pid = d.specialty;
+  if (S.stash[pid] < 28){
+    // pipeline shifts to whatever the stash house is heavy on
+    pid = PRODUCTS.slice().sort(function(a, b){ return S.stash[b.id] - S.stash[a.id]; })[0].id;
+  }
+  var capByProd = { weed:1000, percs:1000, crack:250, meth:100, coke:500, heroin:100 };
+  var tiers = [28, 50, 100, 250, 500, 1000].filter(function(u){ return u <= Math.min(capByProd[pid], S.stash[pid]); });
+  var units = tiers.length ? pick(tiers.slice(-3)) : Math.max(1, Math.floor(S.stash[pid]));
+  var p = prod(pid);
   var mults = { fair:0.55, going:0.62, tax:0.68 };
   var mult = mults[S.wholesale] * (S.callOrder === "flood" ? 0.9 : 1) * (S.callOrder === "taxall" ? 1.06 : 1);
   var price = Math.round(units * p.base * mult * bulkMult(units));
-  return { prod:p.id, units:units, price:price };
+  return { prod:pid, units:units, price:price };
 }
+
 function serveDealer(d, front){
   var o = d.order;
   if (!o) return;
@@ -1769,17 +2140,17 @@ function serveDealer(d, front){
   }
   S.stash[o.prod] -= o.units;
   if (front){
-    var cap = S.rank >= 7 ? 60000 : 25000;
+    var cap = 120000;
     var amt = Math.round(o.price * 1.10);
     if (amt > cap){ S.stash[o.prod] += o.units; S.lastMsg = "Front too big — cap is " + money(cap) + ". Sell it cash or smaller."; paint(); return; }
     d.owes = { amt:amt, due:S.day + ri(2, 4) + 2, overdue:false };
     S.lastMsg = "📒 Fronted " + d.name + ": " + o.units + prod(o.prod).unit + " " + prod(o.prod).name + ". He owes " + money(amt) + " by day " + d.owes.due + ". It's in the Book.";
   } else {
     S.cash += o.price; S.stats.earned += o.price;
-    d.ordersDone++; d.known = true; d.loyalty = clamp(d.loyalty + 2, 0, 100);
+    d.ordersDone++; d.known = true; d.loyalty = clamp(d.loyalty + (S.wholesale === "fair" ? 4 : S.wholesale === "going" ? 2 : -2), 0, 100); d.plot = Math.max(0, (d.plot || 0) - 10);
     S.lastMsg = "💵 " + d.name + " copped " + o.units + prod(o.prod).unit + " of " + prod(o.prod).name + " — " + money(o.price) + " cash. The plug life pays.";
   }
-  d.cycleDay = S.day + (S.rank >= 6 ? ri(1, 2) : ri(1, 3));
+  d.cycleDay = S.day + ri(1, 2);
   S.hostToday = S.hostToday.filter(function(x){ return x !== d; });
   S.mode = "host"; paint();
 }
@@ -1831,7 +2202,10 @@ function applyCallOrder(order){
     } else if (target){
       S.fear = clamp(S.fear + 6, 0, 100); S.heat = clamp(S.heat + 8, 0, 100); S.exampleDays = Math.max(S.exampleDays, 7);
       S.lastMsg = "😱 " + target.name + " learned what independence costs. Every payment lands on time this week. (Fear +6, Heat +8)";
-    } else { S.callOrder = null; S.lastMsg = "Nobody's late, nobody's independent. The city is already behaving. Pick another order."; S.mode = "callshots"; S.sel = 0; paint(); return; }
+    } else {
+      S.fear = clamp(S.fear + 6, 0, 100); S.heat = clamp(S.heat + 8, 0, 100); S.exampleDays = Math.max(S.exampleDays, 7);
+      S.lastMsg = "😱 A street punk who was talking reckless got made an example of. Every payment lands on time this week. (Fear +6, Heat +8)";
+    }
   }
   if (order !== "taxall") S.slidePenalty = 0;
   S.mode = "morning"; S.sel = 0; paint();
@@ -1858,8 +2232,8 @@ function answerDealerCall(call, choice){
 
 // ================= EVENTS (KP-3 16 + v2) =================
 function rollEvent(){
-  var pool = ["payday","fiend","dry","flood","robbery","skimmer","sleeping","uncpressure","tickets","funeral","preacher","shortcount","truck","lips","undercut","church"];
-  if (S.rank >= 5) pool.push("challenger");
+  var pool = ["payday","fiend","dry","flood","robbery","skimmer","sleeping","funeral","preacher","shortcount","lips","undercut","church","challenger"];
+  
   for (var t = 0; t < 8; t++){
     var id = pick(pool);
     if (S.eventSeen[id] && S.day - S.eventSeen[id] < 5) continue;
@@ -1890,7 +2264,7 @@ function buildEvent(id){
       return { id:id, title:"Unc's Patience", text:S.uncName + " sends word: the tab is " + money(S.debt) + " and his patience ain't interest-free either. Buyers get shy today.", choices:[{ label:"Acknowledge it", fn:function(){ S.uncPressure = true; return "Word travels: Von owes. Customers thin out till it's handled."; } }] };
     case "tickets": if (!S.payrollCop && S.rep < 30) return null;
       return { id:id, title:"A Man on the Inside?", text:"An officer who's looked the other way twice hints he could do it on schedule — $350/day, raids halved, stops go quiet.", choices:[
-        { label:"Put him on payroll ($350/day)", fn:function(){ S.payrollCop = true; S.copName = "Officer " + pick(["Daniels","Reese","Cole","Barnes"]); return S.copName + " is yours now. Quiet costs money. Worth it."; } },
+        { label:"Put him on payroll ($1,000/day)", fn:function(){ S.payrollCop = true; S.copName = "Officer " + pick(["Daniels","Reese","Cole","Barnes"]); return S.copName + " is yours now. Quiet costs money. Worth it."; } },
         { label:"Not yet", fn:function(){ return "He nods and drives off. The offer stands."; } }] };
     case "funeral": { var rv = pick(S.rivals.filter(function(r){ return r.spots.length; })); if (!rv) return null;
       return { id:id, title:"A Funeral", text:"The " + rv.gang + " bury one of theirs this week. Their guard is down — strength cut for 2 days.", choices:[{ label:"Note it", fn:function(){ rv.weakDays = 2; return "Grief makes men sloppy. If you're moving on them, move now."; } }] }; }
@@ -1921,10 +2295,244 @@ function buildEvent(id){
   return null;
 }
 
+
+// ================= TEAM / GUARD / BETRAYAL / DELEGATION (KP2-2) =================
+function lieutenants(){ return S.crew.filter(function(c){ return c.role === "lieutenant"; }); }
+function goons(){ return S.crew.filter(function(c){ return c.role === "goon" || c.role === "muscle"; }); }
+function teamStanding(){ return S.crew.filter(function(c){ return (c.role === "lieutenant" || c.role === "goon" || c.role === "muscle") && c.injured <= 0 && !c.busy && S.turnedIds.indexOf(c.id) < 0; }); }
+function guardPower(){
+  if (S.rollLight) return 0;
+  var p = 0;
+  teamStanding().forEach(function(c){ p += c.role === "lieutenant" ? 30 + (c.standing || 50) / 2 : 16; });
+  return Math.round(p);
+}
+function findPerson(refId){
+  var c = S.crew.find(function(x){ return x.id === refId; });
+  if (c) return { kind:"crew", obj:c, name:c.name };
+  var d = S.dealers.find(function(x){ return x.id === refId; });
+  if (d) return { kind:"dealer", obj:d, name:d.name };
+  var ind = S.indies.find(function(x){ return x.id === refId; });
+  if (ind) return { kind:"indie", obj:ind, name:ind.name };
+  return null;
+}
+function addTell(kind, refId, name, text){
+  if (S.tells.some(function(t){ return t.refId === refId && t.kind === kind; })) return;
+  S.tells.push({ id:"tell" + S.day + refId, kind:kind, refId:refId, name:name, text:text, day:S.day, confirmed:false });
+  S.stats.tells = (S.stats.tells || 0) + 1;
+  if (!S.pendingBetrayal) S.pendingBetrayal = { kind:kind, refId:refId, name:name, text:text, confirmed:false };
+}
+function plotRate(loyalty, ambition){
+  if (loyalty >= 55) return -6;
+  var r = ((55 - loyalty) * 0.55 + Math.max(0, (ambition || 30) - 45) * 0.35) * 0.7;
+  if (S.fear >= 75) r *= 0.7; // terror slows snakes, resentment feeds them later
+  return r;
+}
+function advancePlots(){
+  var lines = [];
+  function tick(obj, kind, ambition){
+    if (!obj || obj.active === false || obj.status === "gone" || obj.status === "dead") return;
+    obj.plot = clamp((obj.plot || 0) + plotRate(obj.loyalty, ambition) * rf(0.7, 1.3), 0, 100);
+    if (obj.plot >= 55 && (!obj.tellDay || S.day - obj.tellDay >= 7)){
+      obj.tellDay = S.day;
+      var tell = kind === "crew" ? obj.name + " been meeting people he don't introduce you to. Word is he's building something." :
+        kind === "dealer" ? obj.name + "'s counts and calls don't match. Word is he's skimming or shopping for a new plug." :
+        obj.name + " is selling product that didn't come from you — and somebody else is supplying him.";
+      addTell(kind === "crew" ? (obj.role === "lieutenant" ? "coup" : "info") : kind === "dealer" ? "skim" : "secretplug",
+        obj.id, obj.name, tell);
+    }
+    if (obj.plot >= 100){
+      obj.plot = 55; S.stats.betrayals++;
+      if (kind === "crew" && obj.role === "lieutenant"){
+        if (!S.pendingCoup) S.pendingCoup = { crewId:obj.id };
+        lines.push("☠️ " + obj.name + " made his move. Your own lieutenant is coming for the throne tonight.");
+      } else if (kind === "crew"){
+        S.heat = clamp(S.heat + 15, 0, 100); S.caseMeter = clamp(S.caseMeter + 12, 0, 100);
+        lines.push("🐀 " + obj.name + " sold your business to the task force. Heat +15, case building. He's still on payroll — for now.");
+        obj.loyalty = clamp(obj.loyalty - 10, 0, 100);
+      } else if (kind === "dealer"){
+        var aliveRival = S.rivals.find(function(r){ return r.status !== "dead" && r.status !== "absorbed"; });
+        if (aliveRival && Math.random() < 0.6){
+          obj.active = false; obj.owes = null;
+          S.exclusiveList = S.exclusiveList.filter(function(x){ return x.dealerId !== obj.id; });
+          var linked = S.indies.find(function(x){ return x.id === obj.indieId; });
+          if (linked) linked.status = "independent";
+          lines.push("🐀 " + obj.name + " defected — he cops from " + aliveRival.leader + " now. Control slips.");
+        } else {
+          var skimmed = ri(3000, 9000); S.cash = Math.max(0, S.cash - skimmed);
+          lines.push("🐀 " + obj.name + " skimmed " + money(skimmed) + " off the top before you caught the pattern.");
+        }
+      } else if (kind === "indie"){
+        var rv = S.rivals.find(function(r){ return r.status !== "dead" && r.status !== "absorbed"; });
+        if (rv){ obj.secretPlug = rv.id; obj.status = "independent"; rv.strength = Math.min(95, rv.strength + 6);
+          lines.push("🐀 " + obj.name + " is fully supplied by " + rv.leader + " now. Your corner, his product."); }
+      }
+    }
+  }
+  S.crew.forEach(function(c){ tick(c, "crew", c.ambition); });
+  S.dealers.forEach(function(d){ if (d.active) tick(d, "dealer", 40); });
+  S.indies.forEach(function(ind){ if (ind.status === "independent" || ind.secretPlug >= 0) tick(ind, "indie", 45); else ind.plot = Math.max(0, (ind.plot || 0) - 5); });
+  return lines;
+}
+function clearTell(refId){
+  S.tells = S.tells.filter(function(t){ return t.refId !== refId; });
+  if (S.pendingBetrayal && S.pendingBetrayal.refId === refId) S.pendingBetrayal = null;
+  var next = S.tells[0];
+  if (next && !S.pendingBetrayal) S.pendingBetrayal = { kind:next.kind, refId:next.refId, name:next.name, text:next.text, confirmed:next.confirmed };
+}
+function betrayalResponse(action){
+  var pb = S.pendingBetrayal; if (!pb) { S.mode = "empire"; paint(); return; }
+  var person = findPerson(pb.refId);
+  if (!person){ clearTell(pb.refId); S.mode = "morning"; paint(); return; }
+  var o = person.obj;
+  if (action === "investigate"){
+    if (S.cash < 1000){ S.lastMsg = "Need $1,000 for eyes on him."; paint(); return; }
+    S.cash -= 1000;
+    var real = (o.plot || 0) >= 40;
+    pb.confirmed = true;
+    var t = S.tells.find(function(x){ return x.refId === pb.refId; }); if (t) t.confirmed = true;
+    S.lastMsg = real ? "🕵️ Confirmed. " + pb.name + " is dirty — plot at " + Math.round(o.plot) + "%. Handle him your way." :
+      "🕵️ False alarm. " + pb.name + " is clean — the street was just talking. Forgiving him now buys real loyalty.";
+    pb.falseAlarm = !real;
+    paint(); return;
+  }
+  if (action === "ride"){
+    S.lastMsg = "You let it ride. Watching is free — until it ain't. His plot keeps cooking.";
+    S.pendingBetrayal = null; // tell stays in the Book
+    S.mode = "morning"; S.sel = 0; paint(); return;
+  }
+  if (action === "forgive"){
+    o.loyalty = clamp(o.loyalty + (pb.falseAlarm ? 15 : 10), 0, 100);
+    o.plot = 0; S.rep = clamp(S.rep + 2, 0, 100); S.fear = clamp(S.fear - 2, 0, 100);
+    if (person.kind === "indie" && o.secretPlug >= 0 && !pb.falseAlarm){ /* he keeps his secret connect unless handled harder */ o.plot = 25; }
+    S.lastMsg = "You forgive " + pb.name + " to his face. Mercy from the plug is a debt nobody forgets. (Loyalty up, Rep +2)";
+    clearTell(pb.refId); S.mode = "morning"; S.sel = 0; paint(); return;
+  }
+  if (action === "tax"){
+    var fine = person.kind === "crew" ? Math.round(o.wage * 2) : ri(4000, 10000);
+    S.cash += fine; S.stats.earned += fine;
+    o.loyalty = clamp(o.loyalty - 8, 0, 100); o.plot = 0;
+    S.fear = clamp(S.fear + 3, 0, 100);
+    if (person.kind === "indie") o.secretPlug = -1;
+    S.lastMsg = "💵 You tax " + pb.name + " " + money(fine) + " for the disrespect. Paid in full, lesson included. (Fear +3)";
+    clearTell(pb.refId); S.mode = "morning"; S.sel = 0; paint(); return;
+  }
+  if (action === "cutoff"){
+    if (person.kind === "dealer"){ o.active = false; o.owes = null; S.exclusiveList = S.exclusiveList.filter(function(x){ return x.dealerId !== o.id; });
+      var linked = S.indies.find(function(x){ return x.id === o.indieId; }); if (linked) linked.status = "independent"; }
+    else if (person.kind === "crew"){ S.crew = S.crew.filter(function(c){ return c.id !== o.id; }); }
+    else if (person.kind === "indie"){ o.status = "independent"; o.secretPlug = -1; }
+    o.plot = 0;
+    S.lastMsg = "✂️ " + pb.name + " is cut off. No product, no payroll, no protection. The city sees who eats and who don't.";
+    clearTell(pb.refId); S.mode = "morning"; S.sel = 0; paint(); return;
+  }
+  if (action === "rob" || action === "example"){
+    clearTell(pb.refId);
+    o.plot = 0;
+    if (person.kind === "crew" && o.role === "lieutenant"){
+      S.turnedIds = [o.id];
+      startFight({ title:(action === "example" ? "Make an Example — " : "Pull Up — ") + o.name, bg:"bg-stashhouse",
+        enemies:[enemyFighter(o.name, "lieutenant", 240, 20, 65, { boss:true, named:true }),
+                 enemyFighter("His goon", "crew-muscle", 110, 13, 45, { tint:"#332" })],
+        lootCash:[3000, 8000], nerve:65, canFallBack:true, bossStarted:true,
+        faceoff:"You walk in with your people. " + o.name + " stands up slow. 'Boss... let me explain.' You already heard enough.",
+        ctx:{ type:"betrayal", refId:o.id, personKind:"crew", killChoice:true, returnMode:"morning" } });
+      return;
+    }
+    if (person.kind === "crew"){
+      robAnyone("ownCrew", { name:o.name, crewId:o.id, wage:o.wage, ref:o.id, art:ROLE_INFO[o.role].art, named:true, returnMode:"morning", betrayal:true });
+      return;
+    }
+    if (person.kind === "dealer"){
+      robAnyone("ownDealer", { name:o.name, dealerId:o.id, ref:o.id, named:true, returnMode:"morning", betrayal:true });
+      return;
+    }
+    robAnyone("indie", { name:o.name, indieId:o.id, ref:o.id, loc:o.loc, named:true, returnMode:"morning", betrayal:true });
+    return;
+  }
+}
+// ---- delegation: lieutenants/goons do the dirty work ----
+var JOBS = [
+  { id:"robpunk", label:"🦹 Rob a street punk", diff:30, loot:[500, 2000], heat:3, fear:2 },
+  { id:"endpunk", label:"☠️ End a street punk who's talking", diff:48, loot:[0, 500], heat:10, fear:7 },
+  { id:"robindie", label:"🦹 Rob an independent dealer", diff:58, loot:[3000, 9000], heat:6, fear:4, needs:"indie" },
+  { id:"example", label:"😱 Make an example of an indie", diff:62, loot:[1000, 4000], heat:9, fear:9, needs:"indie" },
+  { id:"collect", label:"📒 Collect from a dealer who owes", diff:42, loot:null, heat:4, fear:3, needs:"owes" },
+  { id:"robrunner", label:"🦹 Rob a rival plug's runner", diff:55, loot:[2000, 6000], heat:6, fear:4, needs:"rival" },
+  { id:"hitspot", label:"💥 Hit a rival plug's spot", diff:82, loot:[8000, 20000], heat:14, fear:6, needs:"rivalSpot" }
+];
+function jobAvailable(job){
+  if (job.needs === "indie") return S.indies.some(function(x){ return x.status === "independent"; });
+  if (job.needs === "owes") return S.dealers.some(function(d){ return d.active && d.owes; });
+  if (job.needs === "rival") return S.rivals.some(function(r){ return r.status !== "dead" && r.status !== "absorbed"; });
+  if (job.needs === "rivalSpot") return S.rivals.some(function(r){ return r.status !== "dead" && r.status !== "absorbed" && r.spots.length; });
+  return true;
+}
+function delegateJob(jobId, leadId, goonCount){
+  var job = JOBS.find(function(j){ return j.id === jobId; });
+  var lead = S.crew.find(function(c){ return c.id === leadId; });
+  if (!job || !lead) { S.mode = "delegate"; paint(); return; }
+  var squad = goons().filter(function(c){ return c.injured <= 0 && !c.busy && c.id !== lead.id; }).slice(0, goonCount);
+  lead.busy = true; lead.jobDay = S.day;
+  squad.forEach(function(c){ c.busy = true; });
+  S.stats.jobs = (S.stats.jobs || 0) + 1;
+  var power = (lead.role === "lieutenant" ? 34 + (lead.standing || 50) / 2 : 22) + squad.length * 17 + S.guns * 3;
+  var p = clamp(52 + (power - job.diff), 8, 96);
+  var roll = Math.random() * 100;
+  var lines = [];
+  var targetName = "";
+  if (roll < p){
+    // success
+    var loot = job.loot ? ri(job.loot[0], job.loot[1]) : 0;
+    if (job.id === "collect"){
+      var d = S.dealers.filter(function(x){ return x.active && x.owes; }).sort(function(a, b){ return b.owes.amt - a.owes.amt; })[0];
+      if (d){ loot = Math.round(d.owes.amt * rf(0.8, 1.0)); targetName = d.name; d.owes = null; d.loyalty = clamp(d.loyalty - 8, 0, 100); }
+    }
+    if (job.id === "robindie" || job.id === "example"){
+      var ind = pick(S.indies.filter(function(x){ return x.status === "independent"; }));
+      if (ind){ targetName = ind.name;
+        if (job.id === "example" && Math.random() < 0.6){ ind.status = "taxed"; ind.tribute = tributeFor(ind); ind.tributeDue = S.day + 7; ind.secretPlug = -1; lines.push(ind.name + " pays tribute now. Example made, point taken."); }
+        else { ind.loyalty = clamp(ind.loyalty - 15, 0, 100); ind.plot = clamp((ind.plot || 0) + 15, 0, 100); }
+      }
+    }
+    if (job.id === "robrunner" || job.id === "hitspot"){
+      var rv = pick(S.rivals.filter(function(r){ return r.status !== "dead" && r.status !== "absorbed" && (job.id !== "hitspot" || r.spots.length); }));
+      if (rv){ targetName = rv.leader; rv.strength = Math.max(5, rv.strength - (job.id === "hitspot" ? 14 : 6));
+        if (job.id === "hitspot" && rv.spots.length && power > job.diff + 40 && Math.random() < 0.2){
+          var li = rv.spots[0]; rv.spots = rv.spots.filter(function(x){ return x !== li; }); S.spots[li].owner = "you"; S.stats.spotsEver++;
+          lines.push("👑 They took " + LOCATIONS[li].short + " outright. Your flag flies there tonight.");
+        }
+        if (rv.status === "cold" && Math.random() < 0.4){ rv.status = "war"; lines.push(rv.leader + " takes it personal. It's war."); }
+      }
+    }
+    if (loot > 0){ S.cash += loot; S.stats.earned += loot; }
+    S.heat = clamp(S.heat + job.heat, 0, 100);
+    S.fear = clamp(S.fear + job.fear, 0, 100);
+    lead.standing = clamp((lead.standing || 50) + 6, 0, 100);
+    lead.ambition = clamp((lead.ambition || 30) + 4, 0, 100);
+    lead.loyalty = clamp(lead.loyalty + 2, 0, 100);
+    lines.unshift("✅ " + lead.name + " handled it" + (targetName ? " — " + targetName : "") + (loot ? ". Brought back " + money(loot) + "." : ".") + " Clean work. His name grows with yours. (Standing up, ambition too)");
+  } else {
+    S.heat = clamp(S.heat + job.heat + 6, 0, 100);
+    lead.loyalty = clamp(lead.loyalty - 6, 0, 100);
+    lead.standing = clamp((lead.standing || 50) - 4, 0, 100);
+    var hurt = squad.length && Math.random() < 0.6 ? pick(squad) : lead;
+    if (Math.random() < 0.18 && hurt.role === "goon"){
+      S.crew = S.crew.filter(function(c){ return c.id !== hurt.id; });
+      lines.unshift("☠️ It went bad. " + hurt.name + " didn't come back. " + lead.name + " brought the rest home and won't meet your eye. (Heat up)");
+    } else {
+      hurt.injured = ri(2, 4); hurt.hp = Math.round(hurt.maxHp * 0.4);
+      lines.unshift("💥 It went sideways. " + hurt.name + " is laid up " + hurt.injured + " days, no loot, and the street saw your people run. (Heat up)");
+    }
+  }
+  lines.push("Guard tonight: " + guardPower() + " (team away = door open).");
+  S.lastMsg = lines.join(" ");
+  S.mode = "empire"; S.sel = 0; paint();
+}
+
 // ================= RENDERING =================
 function esc(s){ return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
 function hudHTML(compact){
-  var ctrl = S.rank >= 3 ? " · 👑 " + cityControl() + "%" : "";
+  var ctrl = " · 👑 " + cityControl() + "%";
   return '<div id="hud"><span>Day ' + S.day + ' · ' + rankName() + '</span><span>' + money(S.cash) + '</span></div>' +
     '<div id="hud2"><span>🔥 Heat ' + S.heat + ' (' + heatWord() + ')</span><span>⭐ Rep ' + S.rep + '</span><span>😱 Fear ' + S.fear + ' (' + fearTier() + ')</span><span>NW ' + money(netWorth()) + ctrl + '</span></div>' +
     (!compact && S.wanted > 0 ? '<div id="wanted">🚔 WANTED — ' + S.wanted + ' day(s). Raids doubled. Stops escalate.</div>' : '') +
@@ -1942,19 +2550,29 @@ function menuHTML(){
 }
 function setMenu(opts){
   menuOpts = opts.filter(Boolean);
-  if (!menuOpts.length) menuOpts = [{ label:"Continue", fn:function(){ S.mode = "empire"; paint(); } }];
+  if (!menuOpts.length) menuOpts = [{ label:"👑 Continue — to the throne", fn:function(){ S.mode = "empire"; S.sel = 0; paint(); } }];
   S.sel = clamp(S.sel || 0, 0, menuOpts.length - 1);
 }
 function paint(){
   if (!stage) stage = document.getElementById("stage");
   if (!S){ stage.innerHTML = ""; return; }
-  var fn = SCREENS[S.mode] || SCREENS.empire;
-  fn();
+  if (!SCREENS[S.mode]) S.mode = "empire";
+  var fn = SCREENS[S.mode];
+  try { fn(); }
+  catch(e){
+    // structural immunity: a broken screen can never trap Von
+    S.mode = "empire"; S.sel = 0;
+    try { SCREENS.empire(); } catch(e2){
+      setMenu([{ label:"👑 Continue — to the throne", fn:function(){ S.mode = "morning"; S.sel = 0; paint(); } }]);
+      stage.innerHTML = '<div class="title">👑 KINGPIN 910</div><div class="body">The city hiccuped. You are still the plug.</div>' + menuHTML();
+    }
+  }
   bindInput();
   fitToLens();
   if (document.getElementById("scene")) drawScene();
   saveGame();
 }
+
 function screenHTML(title, body, sceneH){
   var scene = sceneH ? '<canvas id="scene" width="600" height="' + sceneH + '"></canvas>' : '';
   stage.innerHTML = hudHTML() + scene +
@@ -2081,10 +2699,12 @@ function cycle(d){
   paint();
 }
 function choose(){
-  if (!menuOpts.length) return;
+  if (!menuOpts.length){ S.mode = "empire"; S.sel = 0; paint(); return; }
   var opt = menuOpts[clamp(S.sel, 0, menuOpts.length - 1)];
-  if (opt && opt.fn) opt.fn();
+  try { if (opt && opt.fn) opt.fn(); }
+  catch(e){ S.mode = "empire"; S.sel = 0; S.lastMsg = "Something hiccuped — back to the throne room."; paint(); }
 }
+
 function bindInput(){
   var cur = document.getElementById("fcur");
   var prev = document.getElementById("fprev");
@@ -2136,47 +2756,56 @@ function majorLeft(){ return (crewByRole("driver").length ? 2 : 1) - S.majorUsed
 
 SCREENS.title = function(){
   var peek = loadJSON("kingpin2_campaign_v1", null);
-  var has = !!(peek && peek.spots && peek.spots.length === 8 && (!peek.over || peek.freePlay));
+  var has = !!(peek && peek.v === 2 && peek.spots && peek.spots.length === 8 && (!peek.over || peek.freePlay));
   S.scene = { bg:"bg-street", art:"von", name:"" };
   setMenu([
-    has ? { label:"▶ Continue — Day " + peek.day + " · " + RANKS[peek.rank - 1].name, fn:function(){ if (loadGame()){ S.sel = 0; paint(); } } } : null,
-    { label:"👑 New Campaign — take the 910", fn:function(){ newCampaign(); S.mode = "intro"; S.sel = 0; paint(); } },
+    has ? { label:"▶ Continue — Day " + peek.day + " · THE PLUG · Control " + (peek.controlCache != null ? peek.controlCache : 64) + "%", fn:function(){
+      if (loadGame()){ S.sel = 0; if (S.mode === "empire") S.mode = "morning"; paint(); }
+      else { S.lastMsg = ""; paint(); }
+    } } : null,
+    { label:"👑 New Campaign — you ARE the plug", fn:function(){ newCampaign(); S.mode = "intro"; S.sel = 0; paint(); } },
     { label:"📖 How to play", fn:function(){ S.mode = "howto"; S.sel = 0; paint(); } },
     { label:"🏆 Hall of Fame", fn:function(){ S.mode = "hof"; S.sel = 0; paint(); } }
   ]);
   stage.innerHTML = '<canvas id="scene" width="600" height="330"></canvas>' +
     '<div class="gametitle">KINGPIN <span>910</span></div>' +
-    '<div class="tagline">Rob anybody. Fear everybody. Own everything.</div>' +
-    '<div class="buildstamp">Build KP2-1</div>' + menuHTML();
+    '<div class="tagline">MPR — Money Power Respect. You are the plug. Hold the throne.</div>' +
+    '<div class="buildstamp">Build KP2-2</div>' + menuHTML();
 };
+
 SCREENS.intro = function(){
-  setMenu([{ label:"Day 1 — let's eat", fn:function(){ beginDay(); } }]);
-  screenHTML("👑 KINGPIN 910",
-    "Fayetteville. The 910. You got $500, a little product, one corner on Murchison Rd — and a $2,500 tab with " + esc(S.uncName) + " growing $50 a day.<br><br>" +
-    "Serve customers. Trade the market. Take blocks. Hire people. And when somebody's in your way — <b>rob him</b>. Fiend, whale, rival, dealer, cop. Anybody can get it. Fear bends this city faster than love, and both roads lead to the same throne.<br><br>" +
-    "Endgame: every dealer in the 910 cops from YOU, takes YOUR calls, pays YOUR tax. City Control 100%. The Source of the 910.");
+  setMenu([{ label:"👑 Day 1 — run my city", fn:function(){ beginDay(); } }]);
+  screenHTML("👑 MPR — MONEY POWER RESPECT",
+    "Fayetteville. The 910. Your organization is <b>MPR — Money Power Respect</b>. No climb, no corner — <b>everything already runs through you</b>. Five spots fly your flag, dealers call YOU for weight, tribute lands weekly, and three lieutenants plus goons stand between you and anybody stupid.<br><br>" +
+    "But the throne is rented daily. Two rival plugs hold the corners you don't. A street plug supplies punks behind your back. Somebody on your own team is smiling too much. And the task force is building a case with your name on the board.<br><br>" +
+    "<b>Win:</b> rival plugs dead or absorbed and City Control 100% held 5 days — Legend of the 910. You start with $1,000,000, full-auto iron, and a stocked stash house. Money ain't the problem. Loyalty is.<br>" +
+    "<b>Lose:</b> killed, busted, or control collapses and the city stops running through you.<br><br>" +
+    "Rob anybody. Kill anybody. Send your lieutenants to do the dirty work. Just watch who betrays who.");
 };
+
 SCREENS.howto = function(){
   setMenu([{ label:"Back", fn:function(){ S.mode = "title"; S.sel = 0; paint(); } }]);
   screenHTML("📖 HOW TO PLAY",
     "<b>Swipe</b> to move · <b>pinch</b> to pick. In a fight, pinch anywhere to line up your shot (gold = crit), pinch when a boss flashes to dodge his heavy.<br><br>" +
-    "<b>Day loop:</b> Morning Report → Customers → Streets (travel/market/people) → Empire (1 major move) → Night.<br>" +
-    "<b>Money:</b> serve buyers, buy cheap / sell dear on the market, overnight spot sales. <b>Dear = price high, sell there. Cheap = price low, buy there.</b><br>" +
-    "<b>Rob ANYONE:</b> every person screen has a rob option from day 1. Surrenders scale with your Fear. Heat is the price — never a lock.<br>" +
-    "<b>Fights:</b> your crew fights beside you. Orders: Shoot / Focus / Intimidate / Fall Back. Named men on their knees: finish, spare, or make an example — always your call.<br>" +
-    "<b>City:</b> 8 spots + 6 independent dealers. Tax them, supply them, end them. City Control 100% + $500k held 5 days = you win the 910.");
+    "<b>You are the plug.</b> Dealers call to cop — you set the price (fair/going/tax) and approve or cut them off. Spots pay tribute + overnight sales. Payroll for lieutenants/goons is the cost of being hard to kill.<br>" +
+    "<b>Your team shields you:</b> attackers go through goons, then lieutenants, before they can touch you. Roll light alone and you're exposed — your call.<br>" +
+    "<b>Delegate:</b> send MPR lieutenants/goons to rob, collect, make examples, hit rival spots. They gain standing — and ambition. A snake lieutenant opens the door for a coup.<br>" +
+    "<b>Turn people:</b> beaten rivals, lieutenants, indies and punks can flip to MPR instead of dying — post-fight or by offer. Flipped loyalty starts shaky. Turning a rival's people guts his strength.<br>" +
+    "<b>Betrayal:</b> tells land in the Morning Report and The Book. Investigate, forgive, tax, rob, or make an example.<br>" +
+    "<b>Rob/kill ANYONE</b> from day 1 — rival plugs, street punks, your own people, cops. Kill/spare/example is always your call.");
 };
+
 SCREENS.hof = function(){
   setMenu([{ label:"Back", fn:function(){ S.mode = "title"; S.sel = 0; paint(); } }]);
   screenHTML("🏆 HALL OF FAME",
-    "Campaigns: " + HOF.campaigns + "<br>Best rank: " + (HOF.bestRank ? RANKS[HOF.bestRank - 1].name : "—") +
+    "MPR campaigns: " + HOF.campaigns +
+    "<br>Legends of the 910: " + (HOF.wins || 0) +
     "<br>Most cash held: " + money(HOF.mostCash || 0) +
-    "<br>Fastest debt clear: " + (HOF.fastestDebt ? "Day " + HOF.fastestDebt : "—") +
     "<br>Spots taken (career): " + (HOF.spotsEver || 0) +
     "<br>Stick-ups (career): " + (HOF.robs || 0) +
-    "<br>Men finished (career): " + (HOF.kills || 0) +
-    "<br>Cities owned: " + (HOF.wins || 0));
+    "<br>Men finished (career): " + (HOF.kills || 0));
 };
+
 function beginDay(){
   S.uncPressure = false;
   S.buyers = genBuyers(); S.buyerIdx = 0;
@@ -2184,13 +2813,46 @@ function beginDay(){
   paint();
 }
 SCREENS.morning = function(){
+  if (S.pendingCoup){
+    var coup = S.pendingCoup; S.pendingCoup = null;
+    var lt = S.crew.find(function(c){ return c.id === coup.crewId; });
+    if (lt){
+      S.turnedIds = [lt.id];
+      var turnedGoons = goons().filter(function(c){ return c.loyalty < 45 && c.injured <= 0; }).slice(0, 2);
+      turnedGoons.forEach(function(c){ S.turnedIds.push(c.id); });
+      var enemies = [enemyFighter(lt.name, "lieutenant", 260, 21, 70, { boss:true, named:true })];
+      turnedGoons.forEach(function(c){ enemies.push(enemyFighter(c.name.split(" ")[0], "crew-muscle", 115, 14, 50, { tint:"#332" })); });
+      if (!turnedGoons.length) enemies.push(enemyFighter("Hired hitter", "soldier", 110, 15, 50, {}));
+      startFight({ title:"COUP — " + lt.name, bg:"bg-stashhouse", enemies:enemies,
+        lootCash:[5000, 15000], nerve:70, canFallBack:false, bossStarted:true,
+        faceoff:lt.name + " kicks your door with your own people behind him. 'The 910 needs a new plug.' Your loyal goons step in front of you. This is why you built a team.",
+        ctx:{ type:"coup", crewId:lt.id, killChoice:true, returnMode:"morning" } });
+      return;
+    }
+  }
+  if (S.pendingTakeover){
+    var tk = S.pendingTakeover; S.pendingTakeover = null;
+    var r = S.rivals[tk.rivalIdx];
+    if (r && r.status !== "dead" && r.status !== "absorbed"){
+      startFight({ title:"TAKEOVER — " + LOCATIONS[tk.spot].short, bg:LOCATIONS[tk.spot].bg,
+        enemies:[enemyFighter(r.leader.split(" ")[0] + "'s Lieutenant", "lieutenant", 220, 18, 60, { boss:true, named:true }),
+                 enemyFighter("Soldier", "soldier", 105, 14, 45, {}),
+                 enemyFighter("Soldier", "soldier", 105, 14, 45, { tint:"#334" })],
+        lootCash:[5000, 15000], nerve:60, canFallBack:true, bossStarted:true,
+        faceoff:r.leader + " sent his people for " + LOCATIONS[tk.spot].short + ". Your lieutenants and goons form the wall. They gotta go through them to touch you — or your corner.",
+        ctx:{ type:"takeover", rivalIdx:tk.rivalIdx, spot:tk.spot, killChoice:true, returnMode:"morning" } });
+      return;
+    }
+  }
   if (S.pendingAmbush){
     var amb = S.pendingAmbush; S.pendingAmbush = null;
     var enemies, title, face;
-    if (amb.unc){ title = "Unc's People"; face = "Big Unc's collectors kick your door. Robbing family has a price."; enemies = [enemyFighter("Collector", "soldier", 100, 14, 50, {}), enemyFighter("Collector", "soldier", 100, 14, 50, { tint:"#443" })]; }
-    else if (amb.source){ title = "Source Hitters"; face = "Atlanta sent professionals. They don't talk. They work."; enemies = [enemyFighter("Hitter", "lieutenant", 190, 18, 65, { boss:true }), enemyFighter("Hitter", "soldier", 110, 14, 55, {})]; }
-    else { var r = S.rivals[amb.gangIdx]; title = r.gang + " Attack"; face = "The " + r.gang + " come for your spot in the dark. Your people are ready."; enemies = [enemyFighter(r.leader.split(" ")[0] + "'s Lieutenant", "lieutenant", 200, 17, 55, { boss:true, named:true }), enemyFighter("Soldier", "soldier", 95, 13, 45, {})]; }
-    startFight({ title:title, bg:LOCATIONS[S.activeSpot].bg, enemies:enemies, lootCash:[200, 800], nerve:55, canFallBack:true, bossStarted:true, faceoff:face,
+    if (amb.unc){ title = "Unc's People"; face = "Big Unc's collectors kick your door."; enemies = [enemyFighter("Collector", "soldier", 110, 15, 50, {}), enemyFighter("Collector", "soldier", 110, 15, 50, { tint:"#443" })]; }
+    else if (amb.source){ title = "Source Hitters"; face = "Atlanta sent professionals. They don't talk. They work."; enemies = [enemyFighter("Hitter", "lieutenant", 210, 19, 65, { boss:true, named:true }), enemyFighter("Hitter", "soldier", 120, 15, 55, {})]; }
+    else { var r2 = S.rivals[amb.gangIdx]; if (!r2 || r2.status === "dead" || r2.status === "absorbed"){ paint(); return; }
+      title = "Ambush — " + r2.leader; face = r2.leader + " put money on your head. Hitters found you — but your team is between you and them.";
+      enemies = [enemyFighter(r2.leader.split(" ")[0] + "'s Lieutenant", "lieutenant", 215, 18, 60, { boss:true, named:true }), enemyFighter("Hitter", "soldier", 110, 15, 50, {})]; }
+    startFight({ title:title, bg:LOCATIONS[S.activeSpot].bg, enemies:enemies, lootCash:[3000, 10000], nerve:60, canFallBack:true, bossStarted:true, faceoff:face,
       ctx:{ type:"ambush", killChoice:true, returnMode:"morning" } });
     return;
   }
@@ -2198,6 +2860,9 @@ SCREENS.morning = function(){
     var pr = S.pendingRaid; S.pendingRaid = null;
     S.raidSpot = pr.spot;
     S.mode = "raidchoice"; S.sel = 0; paint(); return;
+  }
+  if (S.pendingBetrayal){
+    S.mode = "betrayal"; S.sel = 0; paint(); return;
   }
   if (S.pendingEvent){
     var ev = S.pendingEvent;
@@ -2207,7 +2872,7 @@ SCREENS.morning = function(){
         return { label:c.label, fn:function(){
           S.pendingEvent = null;
           var out = c.fn();
-          if (out == null) return; // fight started
+          if (out == null) return;
           S.lastMsg = out; S.mode = "morning"; S.sel = 0; paint();
         } };
       }));
@@ -2217,7 +2882,7 @@ SCREENS.morning = function(){
     }
     S.pendingEvent = null;
   }
-  if (S.rank >= 6 && !S.callOrder){
+  if (!S.callOrder){
     S.mode = "callshots"; S.sel = 0; paint(); return;
   }
   if (S.dealerCalls && S.dealerCalls.length){
@@ -2229,28 +2894,93 @@ SCREENS.morning = function(){
     screenHTML("📞 DEALER CALL", esc(call.text));
     return;
   }
-  if (goalMet() && S.rank < 7){
-    var nr = doRankUp();
-    S.mode = "rankup"; S.newRank = nr.name; S.sel = 0; paint(); return;
-  }
   if (S.won && !S.freePlay){
     S.freePlay = true; HOF.wins++; saveHOF();
     S.mode = "win"; S.sel = 0; paint(); return;
   }
+  if (S.over){ S.mode = "over"; S.sel = 0; paint(); return; }
   var lines = S.report && S.report.length ? S.report.slice() : ["The city wakes up. So does the money."];
-  lines.unshift("☀️ DAY " + S.day + " — " + rankName() + " · " + LOCATIONS[S.activeSpot].short + " is your post.");
-  if (S.debt > 0) lines.push("📒 You owe " + S.uncName + " " + money(S.debt) + " (+$50/day).");
-  if (S.rank >= 3) lines.push("👑 City Control: " + cityControl() + "% — " + heldSpots().length + "/8 spots, " + S.indies.filter(function(x){ return x.status !== "independent"; }).length + "/6 dealers bent.");
-  if (Math.random() < 0.4) lines.push("👮 " + pick(COP_LINES));
-  var fearLine = FEAR_LINES[S.fear >= 90 ? 90 : S.fear >= 75 ? 75 : S.fear >= 50 ? 50 : S.fear >= 25 ? 25 : 0];
-  if (fearLine && !S.fearFlags[S.fear >= 90 ? 90 : S.fear >= 75 ? 75 : S.fear >= 50 ? 50 : 25]){
-    S.fearFlags[S.fear >= 90 ? 90 : S.fear >= 75 ? 75 : S.fear >= 50 ? 50 : 25] = true;
-    lines.push("😱 " + fearLine);
-  }
-  setMenu([{ label:"👥 Face the customers (" + S.buyers.length + " waiting)", fn:function(){ S.mode = "customers"; S.sel = 0; paint(); } }]);
+  lines.unshift("☀️ DAY " + S.day + " — MPR · THE PLUG · Control " + cityControl() + "% · Guard " + guardPower() + (S.rollLight ? " (ROLLING LIGHT — exposed)" : ""));
+  lines.push("👑 " + heldSpots().length + "/8 spots · " + activeDealers().length + " dealers cop from you · " + lieutenants().length + " lieutenants, " + goons().length + " goons · Case " + S.caseMeter + "%");
+  var aliveRivals = S.rivals.filter(function(r){ return r.status !== "dead" && r.status !== "absorbed"; });
+  lines.push(aliveRivals.length ? "☠️ Rival plugs still breathing: " + aliveRivals.map(function(r){ return r.leader + " (" + r.spots.length + " spots)"; }).join(", ") : "👑 No rival plugs left. Hold control 5 days: legend.");
+  if (S.tells.length) lines.push("🐀 Word on the street: " + S.tells.length + " tell(s) in The Book.");
+  if (Math.random() < 0.35) lines.push("👮 " + pick(COP_LINES));
+  setMenu([{ label:"👑 To the throne room", fn:function(){ S.mode = "empire"; S.sel = 0; paint(); } }]);
   screenHTML("☀️ MORNING REPORT", lines.map(esc).join("<br>") + (S.lastMsg ? '<div class="note">' + esc(S.lastMsg) + '</div>' : ''));
   S.lastMsg = "";
   S.report = [];
+};
+
+
+SCREENS.betrayal = function(){
+  var pb = S.pendingBetrayal;
+  if (!pb){ S.mode = "morning"; paint(); return; }
+  var person = findPerson(pb.refId);
+  var art = person && person.kind === "crew" ? ROLE_INFO[person.obj.role].art :
+            person && person.kind === "dealer" ? "hostdealer" : "streetdealer";
+  S.scene = { bg:"bg-barbershop", art:art, name:pb.name, sub:"🐀 " + pb.kind.toUpperCase() + (pb.confirmed ? (pb.falseAlarm ? " · FALSE ALARM" : " · CONFIRMED") : " · UNCONFIRMED") };
+  var opts = [];
+  if (!pb.confirmed) opts.push({ label:"🕵️ Investigate him — $1,000", fn:function(){ betrayalResponse("investigate"); } });
+  opts.push({ label:"🕊️ Forgive him — mercy is a debt", fn:function(){ betrayalResponse("forgive"); } });
+  opts.push({ label:"💵 Tax him — fine for the disrespect", fn:function(){ betrayalResponse("tax"); } });
+  opts.push({ label:"🦹 Rob him — take it back personal", fn:function(){ betrayalResponse("rob"); } });
+  opts.push({ label:"😱 Pull up — make an example", fn:function(){ betrayalResponse("example"); } });
+  opts.push({ label:"✂️ Cut him off — no product, no payroll", fn:function(){ betrayalResponse("cutoff"); } });
+  opts.push({ label:"👀 Let it ride — watch him cook", fn:function(){ betrayalResponse("ride"); } });
+  setMenu(opts);
+  screenHTML("🐀 WORD ON THE STREET",
+    esc(pb.text) + (person ? "<br>Loyalty " + person.obj.loyalty + " · Plot " + Math.round(person.obj.plot || 0) + "%" : "") +
+    "<br>Your call, boss. Forgive, tax, rob, example, cut off — or let it ride and see who he really is." +
+    (S.lastMsg ? '<div class="note">' + esc(S.lastMsg) + '</div>' : ''), 300);
+  S.lastMsg = "";
+};
+SCREENS.tells = function(){
+  var opts = S.tells.map(function(t){
+    return { label:"🐀 " + t.name + " — " + t.kind + (t.confirmed ? " (confirmed)" : ""), fn:function(){
+      S.pendingBetrayal = { kind:t.kind, refId:t.refId, name:t.name, text:t.text, confirmed:t.confirmed };
+      S.mode = "betrayal"; S.sel = 0; paint();
+    } };
+  });
+  opts.push({ label:"← Throne room", fn:function(){ S.mode = "empire"; S.sel = 0; paint(); } });
+  setMenu(opts);
+  screenHTML("🐀 WORD ON THE STREET", S.tells.length ? "Tells your people brought you. Handle them before they handle you." : "Quiet. Either everybody's solid, or nobody's talking. Both are information." +
+    (S.lastMsg ? '<div class="note">' + esc(S.lastMsg) + '</div>' : ''));
+  S.lastMsg = "";
+};
+SCREENS.delegate = function(){
+  var opts = JOBS.filter(jobAvailable).map(function(job){
+    return { label:job.label + " (diff " + job.diff + ")", fn:function(){ S.currentJob = job.id; S.mode = "jobwho"; S.sel = 0; paint(); } };
+  });
+  opts.push({ label:"← Throne room", fn:function(){ S.mode = "empire"; S.sel = 0; paint(); } });
+  setMenu(opts);
+  screenHTML("🎯 SEND MPR — DIRTY WORK",
+    "Your lieutenants and goons do it so you don't have to. Stronger squad, better odds — but they're not guarding you meanwhile. Guard now: <b>" + guardPower() + "</b>." +
+    (S.lastMsg ? '<div class="note">' + esc(S.lastMsg) + '</div>' : ''));
+  S.lastMsg = "";
+};
+SCREENS.jobwho = function(){
+  var job = JOBS.find(function(j){ return j.id === S.currentJob; });
+  if (!job){ S.mode = "delegate"; paint(); return; }
+  var leads = S.crew.filter(function(c){ return (c.role === "lieutenant" || c.role === "goon") && c.injured <= 0 && !c.busy && c.jobDay !== S.day; });
+  var freeGoons = goons().filter(function(c){ return c.injured <= 0 && !c.busy; }).length;
+  var opts = [];
+  leads.forEach(function(lead){
+    [0, 2, 3].forEach(function(gc){
+      var avail = freeGoons - (lead.role === "goon" ? 1 : 0);
+      if (gc > avail) return;
+      var power = (lead.role === "lieutenant" ? 34 + (lead.standing || 50) / 2 : 22) + gc * 17 + S.guns * 3;
+      var p = Math.round(clamp(52 + (power - job.diff), 8, 96));
+      opts.push({ label:"🎯 " + lead.name + " (" + ROLE_INFO[lead.role].title + ", loyalty " + lead.loyalty + ")" + (gc ? " + " + gc + " goons" : " solo") + " — ~" + p + "%",
+        fn:function(){ delegateJob(job.id, lead.id, gc); } });
+    });
+  });
+  if (!opts.length) opts.push({ label:"Nobody free — team is busy/hurt. Back.", fn:function(){ S.mode = "delegate"; S.sel = 0; paint(); } });
+  opts.push({ label:"← Jobs", fn:function(){ S.mode = "delegate"; S.sel = 0; paint(); } });
+  setMenu(opts);
+  screenHTML("🎯 WHO GOES?", esc(job.label) + " — difficulty " + job.diff + ". Whoever goes gains standing. Standing feeds ambition. Pick your man." +
+    (S.lastMsg ? '<div class="note">' + esc(S.lastMsg) + '</div>' : ''));
+  S.lastMsg = "";
 };
 SCREENS.callshots = function(){
   setMenu([
@@ -2288,10 +3018,11 @@ SCREENS.win = function(){
   S.scene = { bg:"bg-street", art:"von", name:"" };
   setMenu([{ label:"👑 Rule the 910 — free play defense", fn:function(){ S.mode = "morning"; S.sel = 0; paint(); } }]);
   stage.innerHTML = '<canvas id="scene" width="600" height="300"></canvas>' +
-    '<div class="title">👑 THE SOURCE OF THE 910</div><div class="body">Every spot. Every dealer. Every corner. They cop from you, they call you, they pay your tax and ask your permission.<br><br>' +
-    'You owed Big Unc $2,500. Now the whole city owes you. <b>' + esc(pick(HEADLINES)) + '</b><br><br>' +
+    '<div class="title">👑 LEGEND OF THE 910</div><div class="body">Every spot. Every dealer. Every corner. The rival plugs are gone, the snakes are handled, and the whole city cops from you, calls you, and asks your permission.<br><br>' +
+    'MPR runs every block. You started as the plug. You finished as the <b>Legend of the 910</b>.<br><br>' +
     'Free play: challengers will test the throne and the task force never fully leaves. Hold what is yours.</div>' + menuHTML();
 };
+
 SCREENS.customers = function(){
   if (S.buyerIdx >= S.buyers.length){ S.mode = "postup"; S.sel = 0; paint(); return; }
   var b = S.buyers[S.buyerIdx];
@@ -2337,11 +3068,13 @@ SCREENS.streets = function(){
   });
   opts.push({ label:"📈 Market here — " + LOCATIONS[S.loc].short, fn:function(){ S.afterMarket = "streets"; S.mode = "market"; S.sel = 0; paint(); } });
   var ind = S.indies.find(function(x){ return x.loc === S.loc && x.status !== "gone"; });
-  if (ind && S.rank >= 2) opts.push({ label:"👤 " + ind.name + " — independent dealer (" + ind.status + ")", fn:function(){ S.currentIndie = ind.id; S.mode = "indie"; S.sel = 0; paint(); } });
+  if (ind) opts.push({ label:"👤 " + ind.name + " — independent dealer (" + ind.status + ")", fn:function(){ S.currentIndie = ind.id; S.mode = "indie"; S.sel = 0; paint(); } });
   opts.push({ label:"🦹 Rob a civilian on " + LOCATIONS[S.loc].short, fn:function(){ robAnyone("civilian", { name:genName(), ref:"civ" + S.loc, loc:S.loc, returnMode:"streets" }); } });
   var rv = rivalOfSpot(S.loc);
   if (rv) opts.push({ label:"🦹 Rob a " + rv.gang + " runner", fn:function(){ robAnyone("rivalRunner", { name:rv.gang + " runner", rivalIdx:S.rivals.indexOf(rv), ref:"rr" + rv.id, returnMode:"streets" }); } });
-  opts.push({ label:"👑 Empire phase →", fn:function(){ S.mode = "empire"; S.sel = 0; paint(); } });
+  opts.push({ label:"👥 Face buyers at my post (" + S.buyers.length + ")", fn:function(){ S.mode = "customers"; S.sel = 0; paint(); } });
+  opts.push({ label:"🦹 Rob a street punk here", fn:function(){ robAnyone("punk", { name:genName(), ref:"punk" + S.loc + S.day, loc:S.loc, returnMode:"streets" }); } });
+  opts.push({ label:"👑 Throne room →", fn:function(){ S.mode = "empire"; S.sel = 0; paint(); } });
   setMenu(opts);
   screenHTML("🛣️ STREETS — " + LOCATIONS[S.loc].name.toUpperCase(),
     esc(LOCATIONS[S.loc].flavor) + "<br>Stash: " + stashUnits() + "/" + capacity() + " units · " + money(stashValue()) + " base value." +
@@ -2431,31 +3164,44 @@ SCREENS.amount = function(){
 };
 SCREENS.empire = function(){
   var opts = [];
-  opts.push({ label:"🔌 Distributors (re-up / front)", fn:function(){ S.mode = "tiers"; S.sel = 0; paint(); } });
-  if (S.rank >= 5) opts.push({ label:"🤝 Your dealers (" + activeDealers().length + "/" + dealerCap() + ")" + (S.hostToday.length ? " — " + S.hostToday.length + " waiting" : ""), fn:function(){ S.mode = "host"; S.sel = 0; paint(); } });
-  if (S.rank >= 2) opts.push({ label:"👥 Independent dealers (" + S.indies.filter(function(x){ return x.status !== "independent"; }).length + "/6 bent)", fn:function(){ S.mode = "indies"; S.sel = 0; paint(); } });
-  opts.push({ label:"🗺️ Territory (" + heldSpots().length + "/8 spots" + (S.rank >= 3 ? " · Control " + cityControl() + "%" : "") + ")", fn:function(){ S.mode = "territory"; S.sel = 0; paint(); } });
-  opts.push({ label:"👥 Crew (" + S.crew.length + "/" + RANKS[S.rank - 1].crewCap + ")", fn:function(){ S.mode = "crew"; S.sel = 0; paint(); } });
-  opts.push({ label:"🔫 Arsenal — " + GUNS[S.guns].name, fn:function(){ S.mode = "arsenal"; S.sel = 0; paint(); } });
-  opts.push({ label:"🏠 Assets & protection", fn:function(){ S.mode = "assets"; S.sel = 0; paint(); } });
-  opts.push({ label:"📒 The Book (debts both ways)", fn:function(){ S.mode = "book"; S.sel = 0; paint(); } });
-  opts.push({ label:"🔥 War Room", fn:function(){ S.mode = "warroom"; S.sel = 0; paint(); } });
-  opts.push({ label:"🦹 Stick-ups" + (majorLeft() > 0 ? " (major move)" : " — no moves left"), fn:function(){
-    if (majorLeft() <= 0){ S.lastMsg = "No major moves left today. A driver gets you a second one."; paint(); return; }
+  opts.push({ label:"🎯 Send the team — dirty work (guard " + guardPower() + ")", fn:function(){ S.mode = "delegate"; S.sel = 0; paint(); } });
+  opts.push({ label:"🤝 Your dealers (" + activeDealers().length + "/" + dealerCap() + ")" + (S.hostToday.length ? " — " + S.hostToday.length + " waiting for weight" : ""), fn:function(){ S.mode = "host"; S.sel = 0; paint(); } });
+  opts.push({ label:"👥 Independent dealers (" + S.indies.filter(function(x){ return x.status !== "independent"; }).length + "/6 bent)", fn:function(){ S.mode = "indies"; S.sel = 0; paint(); } });
+  opts.push({ label:"☠️ Rival plugs (" + S.rivals.filter(function(r){ return r.status !== "dead" && r.status !== "absorbed"; }).length + " breathing)", fn:function(){ S.mode = "warroom"; S.sel = 0; paint(); } });
+  opts.push({ label:"🗺️ Territory (" + heldSpots().length + "/8 spots · Control " + cityControl() + "%)", fn:function(){ S.mode = "territory"; S.sel = 0; paint(); } });
+  opts.push({ label:"👥 Your team (" + lieutenants().length + " lieutenants · " + goons().length + " goons)", fn:function(){ S.mode = "crew"; S.sel = 0; paint(); } });
+  if (S.tells.length) opts.push({ label:"🐀 Word on the street (" + S.tells.length + " tells)", fn:function(){ S.mode = "tells"; S.sel = 0; paint(); } });
+  opts.push({ label:"📒 The Book (debts + tells)", fn:function(){ S.mode = "book"; S.sel = 0; paint(); } });
+  opts.push({ label:"🔌 Pipeline — re-up (distributors)", fn:function(){ S.mode = "tiers"; S.sel = 0; paint(); } });
+  opts.push({ label:"🦹 Stick-ups — personal (major move)", fn:function(){
+    if (majorLeft() <= 0){ S.lastMsg = "No major moves left today. Send the team instead — that's what they're for."; paint(); return; }
     S.stickups = genStickupList(); S.mode = "stickup"; S.sel = 0; paint();
   } });
+  if (S.day - (S.bribeDay || -9) >= 3) opts.push({ label:"💵 Bribe the case away — $75,000 (Heat −20, Case −30)", fn:function(){
+    if (S.cash < 75000){ S.lastMsg = "Need $75,000."; paint(); return; }
+    S.cash -= 75000; S.bribeDay = S.day;
+    S.heat = clamp(S.heat - 20, 0, 100); S.caseMeter = clamp(S.caseMeter - 30, 0, 100);
+    S.lastMsg = "💵 Envelopes move. Files get lost. Heat −20, case −30%. Money is armor too.";
+    paint();
+  } });
+  opts.push({ label:S.rollLight ? "🛡️ Roll DEEP again (team guards you)" : "🚶 Roll light alone (exposed — your call)", fn:function(){
+    S.rollLight = !S.rollLight;
+    S.lastMsg = S.rollLight ? "You send the team home. Just you and the iron. Anybody who wants you can reach you now." : "Team's back around you. Goons first, lieutenants second, you last. As it should be.";
+    paint();
+  } });
+  opts.push({ label:"🔫 Arsenal — " + GUNS[S.guns].name, fn:function(){ S.mode = "arsenal"; S.sel = 0; paint(); } });
+  opts.push({ label:"🏠 Assets & protection", fn:function(){ S.mode = "assets"; S.sel = 0; paint(); } });
   if (S.sourceState === "demanded") opts.push({ label:"📞 Answer the Source (20% tax demand)", fn:function(){ S.mode = "source"; S.sel = 0; paint(); } });
-  opts.push({ label:"📈 Market — " + LOCATIONS[S.loc].short, fn:function(){ S.afterMarket = "empire"; S.mode = "market"; S.sel = 0; paint(); } });
-  opts.push({ label:"🛣️ Back to the Streets", fn:function(){ S.mode = "streets"; S.sel = 0; paint(); } });
+  opts.push({ label:"🛣️ Streets — travel / market / rob", fn:function(){ S.mode = "streets"; S.sel = 0; paint(); } });
   opts.push({ label:"🌙 End the day", fn:function(){ endDay(); } });
   setMenu(opts);
-  screenHTML("👑 EMPIRE — DAY " + S.day,
-    "Major moves left: <b>" + majorLeft() + "</b>" + (crewByRole("driver").length ? " (driver bonus)" : "") +
-    " · Cash " + money(S.cash) + " · Stash " + stashUnits() + "/" + capacity() +
-    (S.debt > 0 ? "<br>📒 Owe " + S.uncName + " " + money(S.debt) : "") +
+  screenHTML("👑 MPR THRONE ROOM — DAY " + S.day,
+    "Cash " + money(S.cash) + " · Stash " + stashUnits() + "/" + capacity() + " · Control <b>" + cityControl() + "%</b> · Guard <b>" + guardPower() + "</b> · Case " + S.caseMeter + "%" +
+    "<br>Major moves left: <b>" + majorLeft() + "</b> · Payroll/day: " + money(S.crew.reduce(function(a, c){ return a + c.wage; }, 0) + (S.payrollCop ? 1000 : 0)) +
     (S.lastMsg ? '<div class="note">' + esc(S.lastMsg) + '</div>' : ''));
   S.lastMsg = "";
 };
+
 function endDay(){
   nightResolution();
   S.buyers = genBuyers(); S.buyerIdx = 0;
@@ -2476,7 +3222,7 @@ SCREENS.tiers = function(){
       meetDistributor(sup.tier);
     } };
   });
-  opts.push({ label:"← Empire", fn:function(){ S.mode = "empire"; S.sel = 0; paint(); } });
+  opts.push({ label:"← Throne room", fn:function(){ S.mode = "empire"; S.sel = 0; paint(); } });
   setMenu(opts);
   screenHTML("🔌 DISTRIBUTORS", "Lower multiplier = cheaper product. Fronts put your name on the line." +
     (S.ownPipeline ? "<br>👑 Your own pipeline runs the top tier now." : "") +
@@ -2528,10 +3274,9 @@ SCREENS.territory = function(){
     var owner = sp.owner === "you" ? "👑 YOURS" : sp.owner === "open" ? "open — claim $500" : S.rivals[parseInt(sp.owner.slice(5), 10)].gang;
     return { label:L.name + " — " + owner + (sp.moveDays ? " · Move day " + sp.moveDays + "/3" : ""), fn:function(){ S.currentSpot = li; S.mode = "spot"; S.sel = 0; paint(); } };
   });
-  opts.push({ label:"← Empire", fn:function(){ S.mode = "empire"; S.sel = 0; paint(); } });
+  opts.push({ label:"← Throne room", fn:function(){ S.mode = "empire"; S.sel = 0; paint(); } });
   setMenu(opts);
-  screenHTML("🗺️ TERRITORY", "Spots held: " + heldSpots().length + "/" + RANKS[S.rank - 1].spotCap + " (cap)" +
-    (S.rank >= 3 ? " · 👑 City Control " + cityControl() + "%" : "") +
+  screenHTML("🗺️ MPR TERRITORY", "Spots held: " + heldSpots().length + "/8 · 👑 City Control " + cityControl() + "%" +
     "<br>Claim open spots, buy rival spots, run The Move, or take them by force." +
     (S.lastMsg ? '<div class="note">' + esc(S.lastMsg) + '</div>' : ''));
   S.lastMsg = "";
@@ -2542,9 +3287,8 @@ SCREENS.spot = function(){
   S.scene = { bg:L.bg, art: r ? r.art : "von", name: r ? r.leader : L.name, sub: sp.owner === "you" ? "Your spot" : sp.owner === "open" ? "Open" : r.gang };
   var opts = [];
   if (sp.owner === "open"){
-    opts.push({ label:"👑 Claim it — $500", fn:function(){
-      if (heldSpots().length >= RANKS[S.rank - 1].spotCap){ S.lastMsg = "Spot cap hit (" + RANKS[S.rank - 1].spotCap + "). Rank up to hold more."; paint(); return; }
-      if (S.cash < 500){ S.lastMsg = "Need $500."; paint(); return; }
+    opts.push({ label:"👑 Claim it — $5,000", fn:function(){
+      if (S.cash < 5000){ S.lastMsg = "Need $5,000."; paint(); return; }
       claimSpot(li);
     } });
   } else if (sp.owner === "you"){
@@ -2559,20 +3303,14 @@ SCREENS.spot = function(){
       S.lastMsg = L.short + " runs '" + sp.posture + "' tonight."; paint();
     } });
   } else if (r){
-    opts.push({ label:"🤝 Buy it clean — " + money(L.buyout), fn:function(){
-      if (heldSpots().length >= RANKS[S.rank - 1].spotCap){ S.lastMsg = "Spot cap hit (" + RANKS[S.rank - 1].spotCap + ")."; paint(); return; }
-      buySpot(li);
-    } });
-    opts.push({ label:"🎭 The Move — $2,000, 3 days, no shots", fn:function(){
+    opts.push({ label:"🤝 Buy it clean — " + money(L.buyout * 3), fn:function(){ buySpot(li); } });
+    opts.push({ label:"🎭 The Move — $10,000, 3 days, no shots", fn:function(){
       if (sp.moveDays){ S.lastMsg = "The Move is already running (day " + sp.moveDays + "/3)."; paint(); return; }
-      if (S.cash < 2000){ S.lastMsg = "Need $2,000."; paint(); return; }
-      if (heldSpots().length >= RANKS[S.rank - 1].spotCap){ S.lastMsg = "Spot cap hit — nowhere to put it."; paint(); return; }
+      if (S.cash < 10000){ S.lastMsg = "Need $10,000."; paint(); return; }
       startMove(li);
     } });
     opts.push({ label:"🔥 War hit — take it by force (major move)", fn:function(){
       if (majorLeft() <= 0){ S.lastMsg = "No major moves left today."; paint(); return; }
-      if (heldSpots().length >= RANKS[S.rank - 1].spotCap){ S.lastMsg = "Spot cap hit — you can't hold another yet."; paint(); return; }
-      if (r.status !== "war"){ S.lastMsg = "Declare war in the War Room first — or just rob their lieutenant right here."; paint(); return; }
       hitSpot(r, li);
     } });
     opts.push({ label:"🦹 Rob their lieutenant here", fn:function(){
@@ -2587,19 +3325,39 @@ SCREENS.spot = function(){
   S.lastMsg = "";
 };
 SCREENS.crew = function(){
-  var opts = S.crew.map(function(c){
-    return { label:ROLE_INFO[c.role].title + " " + c.name + " · " + money(c.wage) + "/day · Loyalty " + c.loyalty + (c.injured > 0 ? " · 🏥 " + c.injured + "d" : "") + " · HP " + Math.round(c.hp) + "/" + c.maxHp,
-      fn:function(){ S.currentCrew = c.id; S.mode = "member"; S.sel = 0; paint(); } };
+  var opts = [];
+  var sorted = S.crew.slice().sort(function(a, b){
+    var order = { lieutenant:0, goon:1, muscle:1, runner:2, lookout:3, driver:4 };
+    return order[a.role] - order[b.role];
   });
-  if (S.crew.length < RANKS[S.rank - 1].crewCap)
-    opts.push({ label:"➕ Recruit (" + S.crew.length + "/" + RANKS[S.rank - 1].crewCap + ")", fn:function(){ S.candidates = [genCandidate(), genCandidate(), genCandidate()]; S.mode = "recruit"; S.sel = 0; paint(); } });
-  opts.push({ label:"← Empire", fn:function(){ S.mode = "empire"; S.sel = 0; paint(); } });
+  sorted.forEach(function(c){
+    opts.push({ label:(c.role === "lieutenant" ? "⭐ " : c.role === "goon" ? "💪 " : "") + ROLE_INFO[c.role].title + " " + c.name +
+      " · " + money(c.wage) + "/day · Loyalty " + c.loyalty + (c.role === "lieutenant" ? " · Standing " + (c.standing || 50) : "") +
+      (c.injured > 0 ? " · 🏥 " + c.injured + "d" : "") + (c.busy ? " · on a job" : ""),
+      fn:function(){ S.currentCrew = c.id; S.mode = "member"; S.sel = 0; paint(); } });
+  });
+  if (S.crew.length < 14) opts.push({ label:"➕ Hire a goon — $2,500 sign-on + ~$500/day", fn:function(){
+    if (S.cash < 2500){ S.lastMsg = "Need $2,500."; paint(); return; }
+    S.cash -= 2500; var c = genCandidate("goon"); S.crew.push(c);
+    S.lastMsg = "💪 " + c.name + " is on payroll. One more body between you and the street.";
+    paint();
+  } });
+  if (lieutenants().length < 5) opts.push({ label:"⭐ Hire a lieutenant — $15,000 sign-on + ~$1,100/day", fn:function(){
+    if (S.cash < 15000){ S.lastMsg = "Need $15,000."; paint(); return; }
+    S.cash -= 15000; var c = genCandidate("lieutenant"); S.crew.push(c);
+    S.lastMsg = "⭐ " + c.name + " is your lieutenant now. He guards you and leads jobs. Watch his loyalty.";
+    paint();
+  } });
+  opts.push({ label:"➕ Recruit staff (runner/lookout/driver)", fn:function(){ S.candidates = [genCandidate("runner"), genCandidate("lookout"), genCandidate("driver")]; S.mode = "recruit"; S.sel = 0; paint(); } });
+  opts.push({ label:"← Throne room", fn:function(){ S.mode = "empire"; S.sel = 0; paint(); } });
   setMenu(opts);
   var wages = S.crew.reduce(function(a, c){ return a + c.wage; }, 0);
-  screenHTML("👥 CREW", S.crew.length ? "Daily wages: " + money(wages) + ". They fight beside you — muscle first. Pay them, heal them, or rob them. Your crew, your rules." : "No crew yet. A kingpin with no people is just a man with product. Recruit." +
+  screenHTML("👥 MPR TEAM — GUARD " + guardPower(),
+    "Payroll: " + money(wages) + "/day. MPR goons take hits first, lieutenants second — nobody touches the plug while the team stands. Pay them, bonus them, promote them, flip rivals into the family... or rob them." +
     (S.lastMsg ? '<div class="note">' + esc(S.lastMsg) + '</div>' : ''));
   S.lastMsg = "";
 };
+
 SCREENS.recruit = function(){
   var opts = S.candidates.map(function(c){
     return { label:ROLE_INFO[c.role].title + " " + c.name + " — " + money(c.wage) + "/day", fn:function(){
@@ -2607,7 +3365,7 @@ SCREENS.recruit = function(){
       S.mode = "crew"; S.sel = 0; paint();
     } };
   });
-  opts.push({ label:"← Crew", fn:function(){ S.mode = "crew"; S.sel = 0; paint(); } });
+  opts.push({ label:"← Team", fn:function(){ S.mode = "crew"; S.sel = 0; paint(); } });
   setMenu(opts);
   screenHTML("➕ RECRUIT", S.candidates.map(function(c){ return "<b>" + esc(c.name) + "</b> (" + ROLE_INFO[c.role].title + ", " + money(c.wage) + "/day) — " + esc(c.trait); }).join("<br>"));
 };
@@ -2625,17 +3383,25 @@ SCREENS.member = function(){
     if (S.cash < 200){ S.lastMsg = "Need $200."; paint(); return; }
     S.cash -= 200; c.hp = c.maxHp; c.injured = 0; S.lastMsg = c.name + " is patched up and ready."; paint();
   } });
-  opts.push({ label:"💵 Bonus $200 (Loyalty +10)", fn:function(){
-    if (S.cash < 200){ S.lastMsg = "Need $200."; paint(); return; }
-    S.cash -= 200; c.loyalty = clamp(c.loyalty + 10, 0, 100); S.lastMsg = c.name + " pockets it. 'Appreciate you, boss.'"; paint();
+  if (c.role === "goon") opts.push({ label:"⭐ Promote to lieutenant — $10,000 (Loyalty +15)", fn:function(){
+    if (S.cash < 10000){ S.lastMsg = "Need $10,000."; paint(); return; }
+    S.cash -= 10000; c.role = "lieutenant"; c.wage = 1100; c.maxHp = 180; c.hp = 180;
+    c.loyalty = clamp(c.loyalty + 15, 0, 100); c.standing = clamp((c.standing || 50) + 10, 0, 100);
+    S.lastMsg = "⭐ " + c.name + " is a lieutenant now. He'll guard you and lead jobs — and his ambition just got a title.";
+    paint();
+  } });
+  opts.push({ label:"💵 Bonus $2,000 (Loyalty +10)", fn:function(){
+    if (S.cash < 2000){ S.lastMsg = "Need $2,000."; paint(); return; }
+    S.cash -= 2000; c.loyalty = clamp(c.loyalty + 10, 0, 100); c.plot = Math.max(0, (c.plot || 0) - 20);
+    S.lastMsg = c.name + " pockets it. 'Appreciate you, boss.'"; paint();
   } });
   opts.push({ label:"🦹 ROB HIM — wages back and then some", fn:function(){
     robAnyone("ownCrew", { name:c.name, crewId:c.id, wage:c.wage, ref:c.id, art:ROLE_INFO[c.role].art, returnMode:"crew" });
   } });
   opts.push({ label:"🚪 Fire him", fn:function(){ S.crew = S.crew.filter(function(x){ return x !== c; }); S.lastMsg = c.name + " is out."; S.mode = "crew"; paint(); } });
-  opts.push({ label:"← Crew", fn:function(){ S.mode = "crew"; S.sel = 0; paint(); } });
+  opts.push({ label:"← Team", fn:function(){ S.mode = "crew"; S.sel = 0; paint(); } });
   setMenu(opts);
-  screenHTML("", esc(c.trait) + "<br>" + ROLE_INFO[c.role].blurb + " HP " + Math.round(c.hp) + "/" + c.maxHp + (c.injured > 0 ? " · laid up " + c.injured + "d" : "") +
+  screenHTML("", esc(c.trait) + "<br>" + ROLE_INFO[c.role].blurb + " HP " + Math.round(c.hp) + "/" + c.maxHp + " · Loyalty " + c.loyalty + (c.role === "lieutenant" ? " · Standing " + (c.standing || 50) + " · Ambition " + (c.ambition || 30) : "") + (c.injured > 0 ? " · laid up " + c.injured + "d" : "") +
     (S.lastMsg ? '<div class="note">' + esc(S.lastMsg) + '</div>' : ''), 300);
   S.lastMsg = "";
 };
@@ -2649,7 +3415,7 @@ SCREENS.arsenal = function(){
       paint();
     } };
   });
-  opts.push({ label:"← Empire", fn:function(){ S.mode = "empire"; S.sel = 0; paint(); } });
+  opts.push({ label:"← Throne room", fn:function(){ S.mode = "empire"; S.sel = 0; paint(); } });
   setMenu(opts);
   screenHTML("🔫 ARSENAL", "Guns are your power lever in every fight. Bigger iron, bigger fines if the task force catches you holding." +
     (S.lastMsg ? '<div class="note">' + esc(S.lastMsg) + '</div>' : ''));
@@ -2679,13 +3445,13 @@ SCREENS.assets = function(){
       paint();
     } };
   });
-  if (!S.payrollCop && S.rep >= 30) opts.push({ label:"👮 Put a cop on payroll — $350/day", fn:function(){ S.payrollCop = true; S.copName = "Officer " + pick(["Daniels","Reese","Cole","Barnes"]); S.lastMsg = S.copName + " is yours. Raids halved, stops go quiet, heat −5/day."; paint(); } });
-  if (S.payrollCop) opts.push({ label:"👮 " + S.copName + " on payroll ($350/day) — cut him loose", fn:function(){ S.payrollCop = false; S.lastMsg = "Payroll cut. He won't forget it."; paint(); } });
-  if (S.rep >= 30) opts.push({ label:"📞 Buy a tip-off — $300 (raid warning, 2 days)", fn:function(){
-    if (S.cash < 300){ S.lastMsg = "Need $300."; paint(); return; }
-    S.cash -= 300; S.tipoffDays = 2; S.lastMsg = "Eyes inside. Next raid, you hear it coming."; paint();
+  if (!S.payrollCop && S.rep >= 30) opts.push({ label:"👮 Put a cop on payroll — $1,000/day", fn:function(){ S.payrollCop = true; S.copName = "Officer " + pick(["Daniels","Reese","Cole","Barnes"]); S.lastMsg = S.copName + " is yours. Raids halved, stops go quiet, heat −5/day."; paint(); } });
+  if (S.payrollCop) opts.push({ label:"👮 " + S.copName + " on payroll ($1,000/day) — cut him loose", fn:function(){ S.payrollCop = false; S.lastMsg = "Payroll cut. He won't forget it."; paint(); } });
+  if (S.rep >= 30) opts.push({ label:"📞 Buy a tip-off — $3,000 (raid warning, 2 days)", fn:function(){
+    if (S.cash < 3000){ S.lastMsg = "Need $3,000."; paint(); return; }
+    S.cash -= 3000; S.tipoffDays = 2; S.lastMsg = "Eyes inside. Next raid, you hear it coming."; paint();
   } });
-  opts.push({ label:"← Empire", fn:function(){ S.mode = "empire"; S.sel = 0; paint(); } });
+  opts.push({ label:"← Throne room", fn:function(){ S.mode = "empire"; S.sel = 0; paint(); } });
   setMenu(opts);
   screenHTML("🏠 ASSETS", "Cash " + money(S.cash) + " · Stash " + stashUnits() + "/" + capacity() + "." +
     (S.lastMsg ? '<div class="note">' + esc(S.lastMsg) + '</div>' : ''));
@@ -2696,44 +3462,66 @@ SCREENS.warroom = function(){
     var tag = r.status === "dead" ? "☠️ DEAD" : r.status === "war" ? "🔥 WAR" : "cold";
     return { label:r.gang + " — " + tag + " · " + r.spots.length + " spot(s) · " + strengthWord(r), fn:function(){ S.currentRival = i; S.mode = "rival"; S.sel = 0; paint(); } };
   });
-  opts.push({ label:"← Empire", fn:function(){ S.mode = "empire"; S.sel = 0; paint(); } });
+  opts.push({ label:"← Throne room", fn:function(){ S.mode = "empire"; S.sel = 0; paint(); } });
   setMenu(opts);
-  screenHTML("🔥 WAR ROOM", "Your strength: " + GUNS[S.guns].name + ", " + S.crew.length + " crew, Fear " + S.fear + ". Wars are won in fight scenes now — bring muscle, bring iron." +
+  screenHTML("☠️ RIVAL PLUGS", "Your strength: " + GUNS[S.guns].name + ", guard " + guardPower() + ", Fear " + S.fear + ". Tax them, absorb them, rob them, end them — one plug in the 910." +
     (S.lastMsg ? '<div class="note">' + esc(S.lastMsg) + '</div>' : ''));
   S.lastMsg = "";
 };
 SCREENS.rival = function(){
   var r = S.rivals[S.currentRival];
-  S.scene = { bg:"bg-traphouse", art:r.art, name:r.leader, sub:r.gang + " · " + r.status.toUpperCase() };
+  S.scene = { bg:"bg-traphouse", art:r.art, name:r.leader, sub:(r.title || "Rival Plug") + " · " + r.gang + " · " + r.status.toUpperCase() };
   var opts = [];
-  if (r.status !== "dead"){
-    if (r.status === "cold") opts.push({ label:"🔥 Declare war — " + money(Math.round(2000 + 0.25 * r.spots.reduce(function(a, li){ return a + LOCATIONS[li].buyout; }, 0))), fn:function(){ declareWar(r); } });
-    if (r.status === "war"){
-      r.spots.forEach(function(li){
-        opts.push({ label:"💥 Hit " + LOCATIONS[li].short + " (major move)", fn:function(){
-          if (majorLeft() <= 0){ S.lastMsg = "No major moves left today."; paint(); return; }
-          hitSpot(r, li);
-        } });
-      });
-      opts.push({ label:"🤝 Sue for peace — " + money(3000 + 1500 * r.spots.length), fn:function(){ suePeace(r); } });
-    }
-    opts.push({ label:"🏚️ Raid their stash (major, $500)", fn:function(){
+  if (r.status !== "dead" && r.status !== "absorbed"){
+    opts.push({ label:"💵 Tax him — bend or break (major)", fn:function(){
       if (majorLeft() <= 0){ S.lastMsg = "No major moves left today."; paint(); return; }
-      if (S.cash < 500){ S.lastMsg = "Need $500 for the crew."; paint(); return; }
-      raidStash(r);
+      S.majorUsed++;
+      var acceptP = clamp(0.05 + S.fear / 250 - r.strength / 180, 0.03, 0.65);
+      if (Math.random() < acceptP && (r.strength <= 35 || r.spots.length <= 1)){
+        S.lastMsg = winRivalTax({ rivalIdx:S.currentRival });
+        paint();
+      } else if (Math.random() < acceptP + 0.25){
+        var trib = ri(8000, 20000); S.cash += trib; S.stats.earned += trib;
+        r.strength = Math.max(5, r.strength - 5);
+        S.lastMsg = "💵 " + r.leader + " pays " + money(trib) + " tribute to keep breathing — but he ain't absorbed yet. Weaken him more, then bend him.";
+        paint();
+      } else {
+        startFight({ title:"Tax " + r.leader, bg:"bg-traphouse",
+          enemies:[enemyFighter(r.leader, r.art, 300, 23, 72, { boss:true, named:true }),
+                   enemyFighter("Lieutenant", "lieutenant", 175, 16, 58, {}),
+                   enemyFighter("Soldier", "soldier", 105, 14, 45, {})],
+          lootCash:[15000, 40000], nerve:72, canFallBack:true, bossStarted:true,
+          faceoff:"'Tax ME? I'm a plug too.' You nod. 'Was. There's one plug in the 910.'",
+          ctx:{ type:"rivalTax", rivalIdx:S.currentRival, killChoice:true, returnMode:"warroom" } });
+      }
     } });
-    if (S.rank >= 4 && r.spots.length <= 1) opts.push({ label:"☠️ END " + r.leader.toUpperCase() + " (major move)", fn:function(){
+    r.spots.forEach(function(li){
+      opts.push({ label:"💥 Hit " + LOCATIONS[li].short + " personal (major)", fn:function(){
+        if (majorLeft() <= 0){ S.lastMsg = "No major moves left today."; paint(); return; }
+        hitSpot(r, li);
+      } });
+    });
+    opts.push({ label:"☠️ END " + r.leader.toUpperCase() + " (major, boss fight)", fn:function(){
       if (majorLeft() <= 0){ S.lastMsg = "No major moves left today."; paint(); return; }
       endLeader(r);
     } });
+    opts.push({ label:"🤝 Flip his lieutenant to MPR — $15,000", fn:function(){ flipOffer("lieutenant", S.currentRival); } });
     opts.push({ label:"🦹 ROB " + r.leader.toUpperCase() + " HIMSELF", fn:function(){
       robAnyone("leader", { name:r.leader, art:r.art, rivalIdx:S.currentRival, ref:"leader" + r.id, named:true, returnMode:"warroom" });
     } });
+    opts.push({ label:"🏚️ Raid their stash (major, $2,000)", fn:function(){
+      if (majorLeft() <= 0){ S.lastMsg = "No major moves left today."; paint(); return; }
+      if (S.cash < 2000){ S.lastMsg = "Need $2,000 for the crew."; paint(); return; }
+      raidStash(r);
+    } });
+    if (r.status === "cold") opts.push({ label:"🔥 Declare war — " + money(Math.round(10000 + 0.25 * r.spots.reduce(function(a, li){ return a + LOCATIONS[li].buyout * 3; }, 0))), fn:function(){ declareWar(r); } });
+    if (r.status === "war") opts.push({ label:"🤝 Sue for peace — " + money(15000 + 7500 * r.spots.length), fn:function(){ suePeace(r); } });
   }
-  opts.push({ label:"← War Room", fn:function(){ S.mode = "warroom"; S.sel = 0; paint(); } });
+  opts.push({ label:"← Rival plugs", fn:function(){ S.mode = "warroom"; S.sel = 0; paint(); } });
   setMenu(opts);
-  screenHTML("", esc(r.trait) + "<br>Temperament: " + r.temper + " · Strength " + r.strength + " (" + strengthWord(r) + ") · Spots: " +
-    (r.spots.map(function(li){ return LOCATIONS[li].short; }).join(", ") || "none") +
+  screenHTML("", esc(r.trait) + "<br>" + (r.title || "Rival Plug") + " · Temperament: " + r.temper + " · Strength " + r.strength + " (" + strengthWord(r) + ") · Spots: " +
+    (r.spots.map(function(li){ return LOCATIONS[li].short; }).join(", ") || "none — he supplies punks and indies") +
+    (r.status === "absorbed" ? "<br>🤝 Absorbed. He cops from you now." : "") +
     (S.lastMsg ? '<div class="note">' + esc(S.lastMsg) + '</div>' : ''), 300);
   S.lastMsg = "";
 };
@@ -2749,7 +3537,7 @@ SCREENS.host = function(){
     opts.push({ label:(waiting ? "📞 " : "") + d.name + " — " + LOCATIONS[d.territory].short + " · " + d.reliability + (d.owes ? " · owes " + money(d.owes.amt) : "") + (waiting ? " · WANTS WEIGHT" : ""),
       fn:function(){ S.currentDealer = d.id; S.mode = "dealer"; S.sel = 0; paint(); } });
   });
-  opts.push({ label:"← Empire", fn:function(){ S.mode = "empire"; S.sel = 0; paint(); } });
+  opts.push({ label:"← Throne room", fn:function(){ S.mode = "empire"; S.sel = 0; paint(); } });
   setMenu(opts);
   screenHTML("🤝 YOUR DEALERS — THE PLUG LIFE",
     activeDealers().length + "/" + dealerCap() + " dealers cop from you. They call, they pay, they ask permission. This is the throne room." +
@@ -2761,11 +3549,17 @@ SCREENS.dealer = function(){
   if (!d || !d.active){ S.mode = "host"; paint(); return; }
   S.scene = { bg:"bg-barbershop", art:"hostdealer", name:d.name, sub:LOCATIONS[d.territory].short + " · " + d.reliability + " · Loyalty " + d.loyalty };
   var waiting = S.hostToday.indexOf(d) >= 0;
-  if (waiting && !d.order) d.order = wholesaleOrder(d);
+  if (waiting && (!d.order || S.stash[d.order.prod] < d.order.units)) d.order = wholesaleOrder(d);
   var opts = [];
   if (waiting && d.order){
     opts.push({ label:"💵 Sell " + d.order.units + prod(d.order.prod).unit + " " + prod(d.order.prod).name + " — " + money(d.order.price) + " cash", fn:function(){ serveDealer(d, false); } });
     opts.push({ label:"📒 Front it — owes " + money(Math.round(d.order.price * 1.1)), fn:function(){ serveDealer(d, true); } });
+    opts.push({ label:"📞 'Tomorrow — pipeline's moving' (cut him off today)", fn:function(){
+      d.loyalty = clamp(d.loyalty - 3, 0, 100); d.cycleDay = S.day + 1; d.order = null;
+      S.hostToday = S.hostToday.filter(function(x){ return x !== d; });
+      S.lastMsg = d.name + " gets cut off today. A plug who don't plug loses people slowly. (Loyalty −3)";
+      S.mode = "host"; paint();
+    } });
   }
   if (d.owes){
     opts.push({ label:"📒 Collect " + money(d.owes.amt) + " yourself (major)", fn:function(){
@@ -2777,7 +3571,7 @@ SCREENS.dealer = function(){
       sendMuscle(d);
     } });
   }
-  if (d.loyalty >= 60 && !S.exclusiveList.some(function(x){ return x.dealerId === d.id; }) && S.exclusiveList.length < (S.rank >= 7 ? 3 : 2)){
+  if (d.loyalty >= 60 && !S.exclusiveList.some(function(x){ return x.dealerId === d.id; }) && S.exclusiveList.length < 4){
     opts.push({ label:"👑 Exclusive supply — daily money, your name only", fn:function(){
       var L = LOCATIONS[d.territory];
       var daily = Math.round((L.flow[0] + L.flow[1]) / 2 * 49 * 0.25);
@@ -2803,10 +3597,10 @@ SCREENS.indies = function(){
     var tag = ind.status === "independent" ? "INDEPENDENT" : ind.status === "taxed" ? "💵 taxed " + money(ind.tribute) + "/wk" : ind.status === "his" ? "🤝 cops from you" : "☠️ gone";
     return { label:ind.name + " — " + LOCATIONS[ind.loc].short + " · " + tag, fn:function(){ S.currentIndie = ind.id; S.mode = "indie"; S.sel = 0; paint(); } };
   });
-  opts.push({ label:"← Empire", fn:function(){ S.mode = "empire"; S.sel = 0; paint(); } });
+  opts.push({ label:"← Throne room", fn:function(){ S.mode = "empire"; S.sel = 0; paint(); } });
   setMenu(opts);
   screenHTML("👥 INDEPENDENT DEALERS", "Six corners selling product that didn't come from you. Rob them, tax them, supply them, end them — monopoly is built one corner at a time." +
-    (S.rank >= 3 ? "<br>👑 City Control: " + cityControl() + "%" : "") +
+    "<br>👑 City Control: " + cityControl() + "%" +
     (S.lastMsg ? '<div class="note">' + esc(S.lastMsg) + '</div>' : ''));
   S.lastMsg = "";
 };
@@ -2816,13 +3610,14 @@ SCREENS.indie = function(){
   S.scene = { bg:LOCATIONS[ind.loc].bg, art:"streetdealer", name:ind.name, sub:LOCATIONS[ind.loc].short + " · " + ind.status.toUpperCase() };
   var opts = [];
   if (ind.status !== "gone" && ind.status !== "his"){
+    opts.push({ label:"🤝 Flip him to MPR — $10,000 + protection", fn:function(){ flipOffer("indie", ind.id); } });
     opts.push({ label:"🦹 Rob him ($500–2,000 + product)", fn:function(){
       robAnyone("indie", { name:ind.name, indieId:ind.id, ref:ind.id, loc:ind.loc, named:true, returnMode:"indies" });
     } });
-    if (S.rank >= 3 && ind.status === "independent") opts.push({ label:"💵 Tax him — tribute every week (major)", fn:function(){
+    if (ind.status === "independent") opts.push({ label:"💵 Tax him — tribute every week (major)", fn:function(){
       if (majorLeft() <= 0){ S.lastMsg = "No major moves left today."; paint(); return; }
       S.majorUsed++;
-      var acceptP = S.fear >= 75 ? 0.9 : S.fear >= 50 ? 0.5 : 0.15;
+      var acceptP = S.fear >= 75 ? 0.75 : S.fear >= 50 ? 0.4 : 0.12;
       if (Math.random() < acceptP){
         ind.status = "taxed"; ind.tribute = tributeFor(ind); ind.tributeDue = S.day + 7;
         S.lastMsg = "💵 " + ind.name + " does the math on your name and pays. " + money(ind.tribute) + " a week to breathe on " + LOCATIONS[ind.loc].short + ".";
@@ -2842,8 +3637,10 @@ SCREENS.indie = function(){
         faceoff:"'I was gonna pay, Von, I swear—' Swearing ain't paying.",
         ctx:{ type:"indieTax", indieId:ind.id, killChoice:true, returnMode:"indies" } });
     } });
-    if (S.rank >= 5 && ind.status !== "his") opts.push({ label:"🤝 Supply him — he cops only from you", fn:function(){
-      var acceptP = S.wholesale === "fair" || S.fear >= 50 ? 0.85 : S.fear >= 75 ? 0.95 : 0.35;
+    if (ind.status !== "his") opts.push({ label:"🤝 Supply him — he cops only from you (major)", fn:function(){
+      if (majorLeft() <= 0){ S.lastMsg = "No major moves left today."; paint(); return; }
+      S.majorUsed++;
+      var acceptP = S.fear >= 75 ? 0.7 : S.wholesale === "fair" ? 0.55 : 0.38;
       if (Math.random() < acceptP){
         ind.status = "his"; convertIndieToDealer(ind);
         S.lastMsg = "🤝 " + ind.name + " cops from you now — only you. " + LOCATIONS[ind.loc].short + " runs on your product.";
@@ -2900,10 +3697,16 @@ SCREENS.book = function(){
   S.indies.filter(function(x){ return x.status === "taxed"; }).forEach(function(ind){
     opts.push({ label:"💵 " + ind.name + " tribute " + money(ind.tribute) + "/wk" + (ind.tributeLate ? " — LATE" : ""), fn:function(){ S.currentIndie = ind.id; S.mode = "indie"; S.sel = 0; paint(); } });
   });
-  opts.push({ label:"← Empire", fn:function(){ S.mode = "empire"; S.sel = 0; paint(); } });
+  S.tells.forEach(function(t){
+    opts.push({ label:"🐀 Tell: " + t.name + " — " + t.kind, fn:function(){
+      S.pendingBetrayal = { kind:t.kind, refId:t.refId, name:t.name, text:t.text, confirmed:t.confirmed };
+      S.mode = "betrayal"; S.sel = 0; paint();
+    } });
+  });
+  opts.push({ label:"← Throne room", fn:function(){ S.mode = "empire"; S.sel = 0; paint(); } });
   setMenu(opts);
   var owedTotal = totalDebt(), recv = receivables();
-  screenHTML("📒 THE BOOK", "You owe: <b>" + money(owedTotal) + "</b> · Owed to you: <b>" + money(recv) + "</b>.<br>The Book always balances. One way or another." +
+  screenHTML("📒 THE BOOK", "Owed to you: <b>" + money(recv) + "</b> · Tells: <b>" + S.tells.length + "</b> · Case: " + S.caseMeter + "%<br>The Book always balances. One way or another." +
     (S.lastMsg ? '<div class="note">' + esc(S.lastMsg) + '</div>' : ''));
   S.lastMsg = "";
 };
@@ -2947,26 +3750,24 @@ SCREENS.source = function(){
   screenHTML("", "'You're becoming the competition, Von. Twenty percent of the city, or I cut you off and let you starve at retail.'<br>Pay, refuse, or go take the pipeline yourself.", 300);
 };
 SCREENS.msg = function(){
-  setMenu([{ label:"Continue", fn:function(){ S.mode = S.msgNext || "empire"; S.sel = 0; paint(); } }]);
+  setMenu([{ label:"👑 Continue", fn:function(){ S.mode = RESUME_MODES.indexOf(S.msgNext) >= 0 ? S.msgNext : "empire"; S.sel = 0; paint(); } }]);
   screenHTML(S.msgTitle || "", esc(S.msgText || ""));
 };
 SCREENS.over = function(){
-  var cause = S.endCause === "busted" ? "🚔 BUSTED" : S.endCause === "killed" ? "☠️ KILLED" : "💸 BROKE";
-  var nw = netWorth();
-  HOF.bestRank = Math.max(HOF.bestRank, S.rank);
+  var cause = S.endCause === "busted" ? "🚔 BUSTED" : S.endCause === "killed" ? "☠️ KILLED" : S.endCause === "dethroned" ? "👑 DETHRONED" : "💸 BROKE";
   HOF.mostCash = Math.max(HOF.mostCash, S.cash);
-  HOF.spotsEver += S.stats.spotsEver;
-  saveHOF();
+  if (!S.hofCounted){ S.hofCounted = true; HOF.spotsEver += S.stats.spotsEver; saveHOF(); }
   setMenu([
-    { label:"👑 New campaign — run it back", fn:function(){ newCampaign(); S.mode = "intro"; S.sel = 0; paint(); } },
+    { label:"👑 New campaign — take the throne back", fn:function(){ newCampaign(); S.mode = "intro"; S.sel = 0; paint(); } },
     { label:"🏆 Hall of Fame", fn:function(){ S.mode = "hof"; S.sel = 0; paint(); } }
   ]);
   screenHTML(cause,
-    esc(S.bustLine || (S.endCause === "broke" ? "No cash, no product, no name left to borrow on. The corner forgets fast." : "")) +
-    "<br><br>Days: " + S.day + " · Rank: " + rankName() + " · Peak net worth: " + money(S.stats.peakNW) +
-    "<br>Spots taken: " + S.stats.spotsEver + " · Stick-ups: " + S.stats.robs + " · Men finished: " + S.stats.kills + " · Fights: " + S.stats.fights +
+    esc(S.bustLine || (S.endCause === "dethroned" ? "Control collapsed. Dealers stopped calling. The city runs through somebody else now." : S.endCause === "broke" ? "No cash, no product, no payroll. A plug who can't pay his goons is just a man." : "")) +
+    "<br><br>Days on the throne: " + S.day + " · Peak net worth: " + money(S.stats.peakNW) + " · Control: " + cityControl() + "%" +
+    "<br>Stick-ups: " + S.stats.robs + " · Men finished: " + S.stats.kills + " · Fights: " + S.stats.fights + " · Jobs delegated: " + (S.stats.jobs || 0) +
     "<br><span class='note'>" + esc(pick(HEADLINES)) + "</span>");
 };
+
 function refreshFightMenu(){
   if (!F) return;
   var opts = [
@@ -2987,6 +3788,7 @@ SCREENS.killchoice = function(){
   var named = F && F.pendingWin ? F.pendingWin.named : { name:"He" };
   setMenu([
     { label:"☠️ Finish him", fn:function(){ killChoice("finish"); } },
+    { label:"🤝 TURN HIM — he works for MPR now", fn:function(){ killChoice("turn"); } },
     { label:"🕊️ Let him walk (Fear +5, Rep +3)", fn:function(){ killChoice("spare"); } },
     { label:"😱 MAKE AN EXAMPLE (Fear +18, Heat +14)", fn:function(){ killChoice("example"); } }
   ]);
@@ -2999,16 +3801,12 @@ function boot(){
   stage = document.getElementById("stage");
   preloadArt();
   initInput();
-  if (!loadGame()){
-    // title needs an S shell for HUD-less rendering
-    S = { mode:"title", sel:0, day:1, rank:1, cash:0, heat:0, rep:0, fear:0, spots:[], crew:[], dealers:[], indies:[], stash:emptyStash(), guns:0, owed:[], debt:0, exclusiveList:[], scene:{ bg:"bg-street", art:"von", name:"" } };
-  } else {
-    S.mode = "title";
-    // re-link hostToday dealer references after JSON round-trip
-    if (S.hostToday) S.hostToday = S.hostToday.map(function(d){ return S.dealers.find(function(x){ return x.id === d.id; }); }).filter(Boolean);
-  }
+  // Title shell only. The saved campaign is NOT loaded here, so paint()
+  // can never overwrite its resume mode (KP2-1 stuck-Continue root cause).
+  S = { v:2, mode:"title", sel:0, day:1, rank:6, cash:0, heat:0, rep:0, fear:0, spots:[], crew:[], dealers:[], indies:[], stash:emptyStash(), guns:0, owed:[], debt:0, exclusiveList:[], scene:{ bg:"bg-street", art:"von", name:"" } };
   paint();
 }
+
 if (typeof document !== "undefined" && document.getElementById){
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();
@@ -3021,7 +3819,9 @@ var __kp2 = {
   newCampaign:function(){ newCampaign(); S.mode = "intro"; paint(); },
   cityControl:cityControl, netWorth:netWorth, goalMet:goalMet,
   robAnyone:robAnyone, killChoice:killChoice, applyCallOrder:applyCallOrder,
-  endDay:endDay, saveGame:saveGame, loadGame:loadGame, paint:paint, fightOrder:fightOrder
+  endDay:endDay, saveGame:saveGame, loadGame:loadGame, paint:paint, fightOrder:fightOrder,
+  delegateJob:delegateJob, betrayalResponse:betrayalResponse, guardPower:guardPower,
+  addTell:addTell, advancePlots:advancePlots, JOBS:JOBS, flipOffer:flipOffer, turnContext:turnContext, startFight:startFight, enemyFighter:enemyFighter
 };
 if (typeof window !== "undefined") window.__kp2 = __kp2;
 
